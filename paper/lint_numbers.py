@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
 """Refuse result-like numbers typed into the paper's prose: python3 -I paper/lint_numbers.py
 
-Results must come from \\NUM{...} macros (analysis/paper_tex.py). Each file in paper/sections/
-is scanned as a whole (so a number at a line end with its unit on the next line is caught), and
-the line number of the number is reported.
+This lint is a safety net, not a proof. It catches the common ways a result number gets typed
+into prose, but an unusual spelling can still slip through. The real rule is that every result
+comes from \\NUM{...} (analysis/paper_tex.py), and that is checked by reading the text.
+
+Each file in paper/sections/ is scanned as a whole (so a number at a line end with its unit on
+the next line is caught), and the line number of the number is reported.
 
 Flagged:
-  * a number (decimal, optionally with a trailing k as in 20k) followed by one of these units:
-    \\%, percent, pp, ms, us, ns, a micro sign or \\mu or \\textmu followed by s, cores, core,
-    IOPS, req/s, or a times sign (\\times, with or without surrounding $);
+  * a number (decimal, optionally in exponent form such as 1e3, optionally with a trailing k as
+    in 20k) followed by one of these units: \\%, {\\%}, \\textpercent, percent, per cent, pp, ms,
+    us, ns, milliseconds (also micro- and nano-), a micro sign or \\mu or \\textmu followed by s,
+    cores, core, IOPS, req/s, "requests per second", or a times sign (\\times, with or without $);
+  * the same units wrapped in \\text{..}, \\textrm{..}, \\textnormal{..}, \\mathrm{..} or \\mbox{..};
+  * \\si{..} or \\unit{..} right after a number;
   * between the number and the unit, any of: nothing, ~, whitespace (including a line break),
-    or the spacing commands \\, \\; \\: \\! and "\\ " (backslash space);
-  * a number directly followed by x, as in 12x;
+    the spacing commands \\, \\; \\: \\! and "\\ " (backslash space), and \\hspace{..};
+  * a number followed by x, with or without a space (12x, 12 x);
   * the siunitx macros \\SI, \\SIrange, \\num, \\numrange, \\qty, \\ang (a typed value in disguise).
 Allowed: \\NUM{...} (the macro name is not \\num), numbers with no unit (Python 3.14, E1, IEEE 754,
 years, section numbers), and everything after an unescaped % (a LaTeX comment).
 Exemption: a line containing "% lint: ok (<reason>)" is skipped; use it for setup facts such as
-"8 cores" or "120 s" that are inputs, not results. Seconds ("120 s") are not covered at all.
+"8 cores" that are inputs, not results. A bare "s" for seconds ("120 s") is not covered.
 """
 import os
 import re
@@ -24,12 +30,16 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-NUMBER = r"(?<![\w.\\])[+-]?\d+(?:\.\d+)?k?"
-SEP = r"(?:[~\s]|\\[,;:! ])*"
-UNIT = (r"(?:\\%|\$?\\times\$?"
-        r"|(?:percent|pp|ms|us|ns|cores?|IOPS|req/s)(?![A-Za-z])"
+NUMBER = r"(?<![\w.\\])[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?k?"
+SEP = r"(?:[~\s]|\\[,;:! ]|\\hspace\*?\{[^}]*\})*"
+BARE = (r"(?:\\%|\{\\%\}|\\textpercent|\$?\\times\$?"
+        r"|(?:percent|pp|ms|us|ns|cores?|IOPS|req/s"
+        r"|(?:milli|micro|nano)?seconds?|per(?:~|\s)*cent"
+        r"|requests?(?:~|\s)+per(?:~|\s)+second)(?![A-Za-z])"
         r"|(?:µ|\\(?:text)?mu)\s*s(?![A-Za-z]))")
-PATTERN = re.compile(NUMBER + r"(?:" + SEP + UNIT + r"|x(?!\w))")
+WRAP = r"\\(?:text|textrm|textnormal|mathrm|mbox)\s*\{\s*"
+UNIT = r"(?:(?:" + WRAP + r")?" + BARE + r"|\\(?:si|unit)\s*\{)"
+PATTERN = re.compile(NUMBER + SEP + r"(?:" + UNIT + r"|x(?!\w))")
 MACRO = re.compile(r"\\(?:SIrange|SI|numrange|num|qty|ang)(?![A-Za-z])")
 
 

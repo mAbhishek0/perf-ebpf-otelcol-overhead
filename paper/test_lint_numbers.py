@@ -43,6 +43,29 @@ BYPASSES = [
     "p99 was 12~\n  ms.",
 ]
 
+# Added after approval: one case per extra form, each its own subtest.
+MORE_BYPASSES = [
+    r"p99 was 12~\si{ms}.",
+    r"p99 was 12 \unit{ms}.",
+    r"p99 was 12~\mathrm{ms}.",
+    r"p99 was 12 \text{ms}.",
+    r"rose by 12 \text{\%}.",
+    r"rose by 12\textpercent.",
+    r"rose by 12~{\%}.",
+    r"rose by 12\hspace{2pt}\%.",
+    r"p99 was 12\hspace*{1em}ms.",
+    r"about 12 x slower.",
+    r"p99 was 12 milliseconds.",
+    r"p99 was 1 millisecond.",
+    r"rose by 12 per cent.",
+    r"rose by 12 per~cent.",
+    r"rose by 12 percent.",
+    r"at 5000 requests per second.",
+    r"at 5000 requests~per~second.",
+    r"at 1e3 req/s.",
+    r"at 1.5e3 req/s.",
+]
+
 # Everything that must pass.
 CLEAN = [
     r"CPU rose by \NUM{nginxPerfWideCpuEffectMax}\,\%.",
@@ -57,12 +80,20 @@ CLEAN = [
     r"Text. % 12\% in a trailing comment",
     r"The laptop has 8 cores. % lint: ok (setup fact)",
     "A line with 12\\%. % lint: ok (reason)",
+    r"Replace x by y in the model, with a 2nd pass.",
+    r"The per-cell tests use a one-sided rule.",
+    r"A requests-per-second figure is \NUM{nginxCapacity}.",
 ]
 
 
 class LintTest(unittest.TestCase):
     def test_every_bypass_is_flagged(self):
         for text in BYPASSES:
+            with self.subTest(text=text):
+                self.assertTrue(lint_numbers.offences(text), text)
+
+    def test_extra_bypasses_are_flagged(self):
+        for text in MORE_BYPASSES:
             with self.subTest(text=text):
                 self.assertTrue(lint_numbers.offences(text), text)
 
