@@ -46,7 +46,7 @@ class T(unittest.TestCase):
         self.assertEqual((v["redisEbpfCapPlateauLo"], v["redisEbpfCapPlateauHi"]), ("30600", "30900"))
         self.assertEqual(p.round_out(22811.73, 23731.03), ("22800", "23800"))
         self.assertEqual(p.round_out(30600.0, 30800.0), ("30600", "30800"))  # exact hundreds stay
-        self.assertIn("Traced throughput above capacity", p.table_capacity())
+        self.assertIn(r"\shortstack[l]{Traced throughput\\above capacity}", p.table_capacity())
         # fio: both arms fail at 42000, so no loss is detectable at the grid step; never "0"
         self.assertEqual(v["fioPerfCapLossMinPct"], "NA")
         self.assertEqual(v["fioPerfCapGridStep"], "2000")

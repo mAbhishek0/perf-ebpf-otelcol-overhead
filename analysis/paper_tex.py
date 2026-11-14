@@ -437,8 +437,10 @@ def table_overhead():
 
 def table_capacity():
     lines = [r"\begin{tabular}{lllllll}", r"\toprule",
-             r"Workload & Mechanism & Untraced capacity & Traced capacity & Loss, lower bound (\%) "
-             r"& Traced throughput above capacity & Drop onset \\", r"\midrule"]
+             # two-line headers (\shortstack needs no package), so the table fits the text width
+             r"Workload & Mechanism & \shortstack[l]{Untraced\\capacity} & \shortstack[l]{Traced\\capacity} "
+             r"& \shortstack[l]{Loss, lower\\bound (\%)} & \shortstack[l]{Traced throughput\\above capacity} "
+             r"& Drop onset \\", r"\midrule"]
     for wl in WLS:
         unit = cap.WORKLOADS[wl][2]
         for mech, res in capacity(wl).items():
