@@ -29,7 +29,10 @@ Rules for the values (decided with the user, 2026-11-14):
     count. A cell with no effect level gives NA. ...EffectCount is the number of such levels (of 4).
   * NA stays NA: a value that an earlier analysis withheld is never turned into 0.
   * ...EffectLevels and ...EffectNegLevels name the levels with an effect (and with a negative one),
-    or "none". Tracer CPU (...TracerLo/Hi) and the largest drop rate (...DropMaxPct, in %) use the same
+    or "none". ...DropLevels and ...DropLevelCount name and count the levels where any traced run lost an
+    event (mech_lost > 0); dropCellCount and dropGroupCount count such cells over all workloads, and the
+    workload-mechanism-scope groups they fall in (added 2026-11-14, final review).
+    Tracer CPU (...TracerLo/Hi) and the largest drop rate (...DropMaxPct, in %) use the same
     rows and rules as L_summary.md. ...UntracedCpuLo/Hi and ...UntracedPNinetyNineLo/Hi are the untraced
     values at E1 and E4 from L_absolute.csv; ...AddedLo/Hi are added cores from L_crossover.csv.
   * The nginx perf wide E4 sensitivity values (...With, ...Sens, ...SensLo/Hi) are recomputed with
@@ -198,6 +201,7 @@ def numbers():
                     out_.append((macro_name(wl, mech, scope, short, "effect", "neg", "levels"), ", ".join(neg) or "none",
                                  f"{how} and est_pct < 0: levels"))
     # Tracer CPU and drop rate per cell (summary_table.tracer_cell / drop_cell, same rows as L_summary.md).
+    drop_cells = []
     for wl in WLS:
         rows, mpaths = st.read_twoblock(os.path.join(RES, f"{wl}_L_twoblock_stats.csv"))
         for mech in MECHS:
@@ -216,6 +220,19 @@ def numbers():
                 d = st.drop_cell(mx)
                 out_.append((macro_name(wl, mech, scope, "drop", "max", "pct"), d,
                              f"{src}: largest mech_drop_rate of any traced run, in % (summary_table.drop_cell)"))
+                # mech_lost, not mech_drop_rate: the rate is stored to 6 decimals, so 2 lost events
+                # in a long fio run read 0.000000
+                lossy = sorted({"E" + r["level"] for r in mx if r["traced"] == "1"
+                                and r["mech_lost"] not in ("NA", "") and int(r["mech_lost"]) > 0})
+                drop_cells += [(wl, mech, scope, lv) for lv in lossy]
+                out_.append((macro_name(wl, mech, scope, "drop", "levels"), ", ".join(lossy) or "none",
+                             f"{src}: levels with mech_lost > 0 in any traced run"))
+                out_.append((macro_name(wl, mech, scope, "drop", "level", "count"), str(len(lossy)),
+                             f"{src}: number of levels with mech_lost > 0 in any traced run"))
+    msrc = "all matrix CSVs (both blocks): cells (workload, mechanism, scope, level) with mech_lost > 0"
+    out_.append(("dropCellCount", str(len(drop_cells)), msrc + " in any traced run"))
+    out_.append(("dropGroupCount", str(len({c[:3] for c in drop_cells})),
+                 msrc + ", counted as workload-mechanism-scope groups"))
     # Untraced absolute values at the lowest and highest level (analysis/results/L_absolute.csv).
     for r in read_commented_csv(os.path.join(RES, "L_absolute.csv")):
         if r["level"] not in ("E1", "E4"):

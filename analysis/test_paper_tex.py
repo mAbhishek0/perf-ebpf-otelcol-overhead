@@ -93,6 +93,10 @@ class T(unittest.TestCase):
         self.assertEqual((v["nginxPerfWideTracerLo"], v["nginxPerfWideTracerHi"]), ("0.197", "0.917"))
         self.assertEqual(v["fioEbpfWideDropMaxPct"], "0.0120")
         self.assertEqual(v["nginxPerfWideDropMaxPct"], "0")
+        # cells that lost any event (mech_lost > 0): fio eBPF wide at every level, redis eBPF wide at E3
+        self.assertEqual(v["fioEbpfWideDropLevels"], "E1, E2, E3, E4")
+        self.assertEqual(v["redisEbpfWideDropLevels"], "E3")
+        self.assertEqual((v["dropCellCount"], v["dropGroupCount"]), ("5", "2"))
         # untraced absolute values (L_absolute.csv) and added cores (L_crossover.csv)
         self.assertEqual(v["redisPerfWideUntracedCpuHi"], "0.431")
         self.assertEqual(v["fioPerfWideAddedHi"], "0.867")
