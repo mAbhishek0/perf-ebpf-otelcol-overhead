@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""LaTeX tables and number macros for the paper, from committed analysis outputs.
+
+Usage (from the repository root; WSL or Linux):
+    python3 -I analysis/paper_tex.py           # writes paper/generated/*.tex
+    python3 -I analysis/paper_tex.py --check   # recompute, fail if any generated file differs
+
+Computes no new statistics. Every result in the paper's prose is a macro \\NUM{name} defined in
+paper/generated/numbers.tex, each with a "% source:" comment; tables are included from the same
+folder. A new number needed in the text is added to numbers() below and regenerated, never typed.
+
+Every generated file starts with provenance comment lines (harness commit, Python version, sha256 of
+each input), made by analysis/outputs.py. --check ignores only the harness-commit line.
+
+Rules for the values (decided with the user, 2026-11-14):
+  * Capacity values carry their bound inside the value. Where the untraced (or traced) arm was clean at
+    the top tested rate, the true capacity is only known to be at least that rate, so the value text
+    starts with "$\\geq$" (for example redisPerfCapLossPct is "$\\geq$60"). A sentence that cites the
+    macro cannot drop the "at least". Loss is NA when an arm has no capacity, or when the traced arm is
+    clean at every tested rate (a loss is then not detectable, which is not the same as zero); the
+    full sentence from capacity_report.loss_text is in the ...CapLossText macro.
+  * The ...EffectMin and ...EffectMax macros are the smallest and largest two-block estimates (% change)
+    over the levels whose verdict is "effect" (q < 0.05 and at least the noise floor; the verdict is
+    set in analysis/twoblock_stats.py and analysis/nginx_stats.py). Levels without an effect do not
+    count. A cell with no effect level gives NA. ...EffectCount is the number of such levels (of 4).
+  * NA stays NA: a value that an earlier analysis withheld is never turned into 0.
+  * The Wilcoxon macros say per workload what the result is: nginx and fio are null by construction
+    (too few tests at the minimum p for BH to reject), redis is not.
+"""
+import argparse
+import csv
+import functools
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import capacity_report as cap  # noqa: E402
+import crossover as xo  # noqa: E402
+import outputs as out  # noqa: E402
+import summary_table as st  # noqa: E402
+import wilcoxon_blocks as wb  # noqa: E402
+
+ROOT = st.ROOT
+GEN = os.path.join(ROOT, "paper", "generated")
+RES = os.path.join(ROOT, "analysis", "results")
+DIGITS = {"0": "Zero", "1": "One", "2": "Two", "3": "Three", "4": "Four", "5": "Five", "6": "Six",
+          "7": "Seven", "8": "Eight", "9": "Nine"}
+WORDS99 = {"99": "NinetyNine", "999": "NineNineNine", "50": "Fifty"}
+NAME = {"perf": "perf", "ebpf": "eBPF", "collector": "collector"}
+GEQ = "$\\geq$"
+WLS = ("nginx", "fio", "redis")
+MECHS = ("perf", "ebpf", "collector")
+SCOPES = ("narrow", "wide")
+METRICS = (("workload_cpu_cores", "cpu"), ("p50_ms", "p50"), ("p99_ms", "p99"), ("p999_ms", "p999"))
+
+
+def macro_name(*parts):
+    out_ = []
+    for i, part in enumerate(parts):
+        for tok in re.findall(r"[A-Za-z]+|\d+", str(part)):
+            word = WORDS99.get(tok) or ("".join(DIGITS[c] for c in tok) if tok.isdigit() else tok)
+            out_.append(word if (i == 0 and not out_) else word[0].upper() + word[1:])
+    name = "".join(out_)
+    return name[0].lower() + name[1:]
+
+
+def tex_escape(s):
+    s = re.sub(r" ?%", lambda m: r"\,\%", s.replace("…", "--"))  # one pass, so "%" is never escaped twice
+    s = re.sub(r"(?<![\w])-(?=\d)", lambda m: "$-$", s)  # a minus sign before a number
+    s = s.replace("&", r"\&").replace(">=", GEQ).replace("<=", r"$\leq$").replace("≈", r"$\approx$")
+    s = s.replace("→", r"$\to$")
+    return s.replace("<", "$<$").replace(">", "$>$")
+
+
+def pct_tex(x):
+    """Signed whole-number percent as TeX text; a rounded zero is plain 0."""
+    s = f"{x:+.0f}"
+    return "0" if s in ("+0", "-0") else s.replace("-", "$-$")
+
+
+@functools.lru_cache(maxsize=None)
+def twoblock(wl):
+    rows, _ = st.read_twoblock(os.path.join(RES, f"{wl}_L_twoblock_stats.csv"))
+    return rows
+
+
+@functools.lru_cache(maxsize=None)
+def capacity(wl):
+    """{mech: analyse() result for the wide scope, with 'loss_text' added}. loss_text reads the module
+    globals of capacity_report, so it is computed here while they are set for this workload."""
+    cap.WL, cap.UNIT = wl, cap.WORKLOADS[wl][2]
+    res = {}
+    for m in cap.MECHS:
+        r = cap.analyse(cap.load(cap.csv_path(m)))["wide"]
+        r["loss_text"] = cap.loss_text(r, r["rates"][-1]["rate"])
+        res[m] = r
+    return res
+
+
+@functools.lru_cache(maxsize=None)
+def wilcoxon_family(wl, block):
+    return wb.family(wl, block)
+
+
+def cap_values(res):
+    """-> (untraced, traced, loss pct), each TeX text with the bound inside (see the module docstring)."""
+    (ca, top_a, _), (cb, top_b, _) = res["cap_a"], res["cap_b"]
+    bound = lambda top: GEQ if top else ""
+    un = "NA" if ca is None else f"{bound(top_a)}{ca}"
+    tr = "NA" if cb is None else f"{bound(top_b)}{cb}"
+    if ca is None or cb is None or top_b:
+        return un, tr, "NA"
+    return un, tr, f"{bound(top_a)}{100 * (ca - cb) / ca:.0f}"
+
+
+def wilcoxon_reading(at, rej, need):
+    if rej == 0 and at < need:
+        return (f"null by construction: {at} tests at the minimum p, and BH over 96 tests needs at least "
+                f"{need} to reject any")
+    if rej == 0:
+        return f"{at} tests at the minimum p, none rejected"
+    return f"BH rejects {rej} of the {at} tests at the minimum p"
+
+
+def read_commented_csv(path):
+    with open(path, encoding="utf-8") as f:
+        return list(csv.DictReader(l for l in f if not l.startswith("#")))
+
+
+def crossover_rows():
+    return read_commented_csv(os.path.join(RES, "L_crossover.csv"))
+
+
+def crossover_pairs():
+    return read_commented_csv(os.path.join(RES, "L_crossover_pairs.csv"))
+
+
+def numbers():
+    """(macro name, value text, source). Extend while writing; keep sources exact."""
+    out_ = []
+    # Overhead: effect levels only (see the module docstring).
+    for wl in WLS:
+        rows = twoblock(wl)
+        src = f"analysis/results/{wl}_L_twoblock_stats.csv"
+        for mech in MECHS:
+            for scope in SCOPES:
+                for metric, short in METRICS:
+                    sel = [r for r in rows if r["mechanism"] == mech and r["scope"] == scope and r["metric"] == metric]
+                    eff = [float(r["est_pct"]) for r in sel if r["verdict"] == "effect"]
+                    how = f"{src} rows {mech} {scope} {metric}, verdict effect"
+                    out_.append((macro_name(wl, mech, scope, short, "effect", "min"),
+                                 pct_tex(min(eff)) if eff else "NA", f"{how}: min est_pct"))
+                    out_.append((macro_name(wl, mech, scope, short, "effect", "max"),
+                                 pct_tex(max(eff)) if eff else "NA", f"{how}: max est_pct"))
+                    out_.append((macro_name(wl, mech, scope, short, "effect", "count"), str(len(eff)),
+                                 f"{how}: number of levels"))
+    # Capacity (wide scope; perf and eBPF).
+    for wl in WLS:
+        for mech, res in capacity(wl).items():
+            csrc = f"{cap.WORKLOADS[wl][0]}/{mech}/capacity via capacity_report.analyse"
+            un, tr, loss = cap_values(res)
+            out_.append((macro_name(wl, mech, "cap", "untraced"), un, csrc + " (cap_a)"))
+            out_.append((macro_name(wl, mech, "cap", "traced"), tr, csrc + " (cap_b)"))
+            out_.append((macro_name(wl, mech, "cap", "loss", "pct"), loss, csrc + " (100 * (cap_a - cap_b) / cap_a)"))
+            out_.append((macro_name(wl, mech, "cap", "loss", "text"), tex_escape(res["loss_text"]),
+                         csrc + " (capacity_report.loss_text)"))
+            out_.append((macro_name(wl, mech, "drop", "onset"), tex_escape(st.onset_text(res, cap.WORKLOADS[wl][2])),
+                         csrc + " (summary_table.onset_text)"))
+    # Crossover fits (NA stays NA) and pairs.
+    for r in crossover_rows():
+        src = f"analysis/results/L_crossover.csv row {r['workload']} {r['mechanism']} {r['scope']}"
+        base = (r["workload"], r["mechanism"], r["scope"])
+        for col, short in (("fixed_cost_cores", "fixed"), ("ns_per_event", "ns", ), ("cores_per_1000_rate", "per1000"),
+                           ("r2_events", "r2events"), ("r2_rate", "r2rate")):
+            v = r[col]
+            if v != "NA":
+                v = f"{float(v):.0f}" if col == "ns_per_event" else f"{float(v):.3g}"
+            out_.append((macro_name(*base, "cross", short), v, f"{src}, column {col}"))
+        out_.append((macro_name(*base, "threshold"), tex_escape(r["threshold_rate"]), f"{src}, column threshold_rate"))
+    pairs = crossover_pairs()
+    for r in pairs:
+        out_.append((macro_name(r["workload"], r["scope"], "cross", r["pair"]), tex_escape(r["result"]),
+                     f"analysis/results/L_crossover_pairs.csv row {r['workload']} {r['scope']} {r['pair']}"))
+    psrc = "analysis/results/L_crossover_pairs.csv"
+    higher = [r for r in pairs if r["result"].endswith("higher at every tested rate")]
+    noise = [r for r in pairs if r["result"] == xo.NOISE_TEXT]
+    out_.append(("crossoverPairsTotal", str(len(pairs)), psrc + " rows"))
+    out_.append(("crossoverPairsHigher", str(len(higher)), psrc + " results ending 'higher at every tested rate'"))
+    out_.append(("crossoverPairsNoise", str(len(noise)), psrc + " results 'difference within noise'"))
+    out_.append(("crossoverReported", str(len(pairs) - len(higher) - len(noise)), psrc + " all other results (a crossover rate)"))
+    # Wilcoxon, per workload and block.
+    n = wb.family("nginx", 1)[0]["n_traced"]
+    need = wb.min_rejectable_count(len(wilcoxon_family("nginx", 1)), n)
+    for wl in WLS:
+        for b in (1, 2):
+            fam = wilcoxon_family(wl, b)
+            at = sum(abs(r["p"] - wb.min_p(n)) < 1e-12 for r in fam)
+            rej = sum(r["q_bh"] < wb.ALPHA for r in fam)
+            src = f"analysis/wilcoxon_blocks.py family({wl}, {b})"
+            out_.append((macro_name(wl, "block", b, "wilcoxon", "tests"), str(len(fam)), src))
+            out_.append((macro_name(wl, "block", b, "wilcoxon", "atmin"), str(at), src + " p == min_p"))
+            out_.append((macro_name(wl, "block", b, "wilcoxon", "rejected"), str(rej), src + " q_bh < 0.05"))
+            out_.append((macro_name(wl, "block", b, "wilcoxon", "reading"), tex_escape(wilcoxon_reading(at, rej, need)),
+                         src + " wilcoxon_reading"))
+    out_.append(("wilcoxonMinP", f"{wb.min_p(n):.5f}", f"analysis/wilcoxon_blocks.py min_p({n})"))
+    out_.append(("wilcoxonNeedAtMin", str(need), f"analysis/wilcoxon_blocks.py min_rejectable_count(96, {n})"))
+    return out_
+
+
+def input_paths():
+    """{generated file name: absolute input paths}; each file's header lists exactly its own inputs."""
+    tb = [os.path.join(RES, f"{wl}_L_twoblock_stats.csv") for wl in WLS]
+    capp = []
+    for wl in WLS:
+        cap.WL, cap.UNIT = wl, cap.WORKLOADS[wl][2]
+        capp += [cap.csv_path(m) for m in cap.MECHS]
+    xop = [os.path.join(RES, "L_crossover.csv"), os.path.join(RES, "L_crossover_pairs.csv")]
+    wlx = out.all_inputs()
+    return {"numbers.tex": tb + capp + xop + wlx, "table_overhead.tex": tb, "table_capacity.tex": capp,
+            "table_crossover.tex": xop, "table_wilcoxon.tex": wlx}
+
+
+def with_header(name, body, inputs):
+    return "\n".join(out.header("paper_tex.py", inputs[name], "% ")) + "\n" + body
+
+
+def numbers_tex():
+    lines = ["% do not edit by hand", r"\newcommand{\NUM}[1]{\csname num@#1\endcsname}"]
+    for name, val, src in numbers():
+        lines.append(rf"\expandafter\newcommand\csname num@{name}\endcsname{{{val}}} % source: {src}")
+    return "\n".join(lines) + "\n"
+
+
+def table_overhead():
+    lines = [r"\begin{tabular}{lllllll}", r"\toprule",
+             r"Workload & Mechanism & Scope & Workload CPU (\%) & p50 (\%) & p99 (\%) & p999 (\%) \\", r"\midrule"]
+    for wl in WLS:
+        rows = twoblock(wl)
+        for mech in MECHS:
+            for scope in SCOPES:
+                cells = []
+                for metric in ("workload_cpu_cores", "p50_ms", "p99_ms", "p999_ms"):
+                    sel = sorted((r for r in rows if r["mechanism"] == mech and r["scope"] == scope
+                                  and r["metric"] == metric), key=lambda r: r["level"])
+                    cells.append(tex_escape(st.metric_cell(sel)))
+                lines.append(f"{wl} & {NAME[mech]} & {scope} & " + " & ".join(cells) + r" \\")
+        lines.append(r"\midrule" if wl != "redis" else r"\bottomrule")
+    lines.append(r"\end{tabular}")
+    return "\n".join(lines) + "\n"
+
+
+def table_capacity():
+    lines = [r"\begin{tabular}{llllll}", r"\toprule",
+             r"Workload & Mechanism & Untraced capacity & Traced capacity & Loss (\%) & Drop onset \\", r"\midrule"]
+    for wl in WLS:
+        unit = cap.WORKLOADS[wl][2]
+        for mech, res in capacity(wl).items():
+            un, tr, loss = cap_values(res)
+            if loss == "NA" and res["cap_a"][0] is not None and res["cap_b"][0] is not None:
+                loss = "not detectable (bound)"
+            lines.append(f"{wl} ({unit}) & {NAME[mech]} & {un} & {tr} & {loss} & {tex_escape(st.onset_text(res, unit))} " + r"\\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def na_fmt(v, spec):
+    return "NA" if v == "NA" else tex_escape(format(float(v), spec))  # minus sign as math
+
+
+def table_crossover():
+    note = ("Two reporting rules were chosen after seeing the first outputs (post hoc): a fitted value is printed "
+            "only if its fit has $R^2 \\geq 0.9$ and a positive slope, otherwise NA; and two mechanisms are "
+            "reported as ``within noise'' when their largest difference in added CPU is below 0.05 cores. "
+            "Descriptive, not tested.")
+    lines = [r"\begin{tabular}{lllrrrl}", r"\toprule",
+             r"Workload & Mechanism & Scope & Fixed (cores) & ns/event & cores/1000 rate & 5\,\% threshold \\", r"\midrule"]
+    for r in crossover_rows():
+        lines.append(f"{r['workload']} & {NAME[r['mechanism']]} & {r['scope']} & {na_fmt(r['fixed_cost_cores'], '.3f')} & "
+                     f"{na_fmt(r['ns_per_event'], '.0f')} & {na_fmt(r['cores_per_1000_rate'], '.4f')} & "
+                     f"{tex_escape(r['threshold_rate'])} " + r"\\")
+    lines += [r"\bottomrule", r"\multicolumn{7}{p{0.95\linewidth}}{\footnotesize " + note + r"} \\", r"\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def table_wilcoxon():
+    n = wb.family("nginx", 1)[0]["n_traced"]
+    need = wb.min_rejectable_count(len(wilcoxon_family("nginx", 1)), n)
+    lines = [r"\begin{tabular}{llrrrrp{0.38\linewidth}}", r"\toprule",
+             r"Workload & Block & Tests & Min $p$ & Tests at min $p$ & Rejected & Reading \\", r"\midrule"]
+    for wl in WLS:
+        for b in (1, 2):
+            fam = wilcoxon_family(wl, b)
+            at = sum(abs(r["p"] - wb.min_p(n)) < 1e-12 for r in fam)
+            rej = sum(r["q_bh"] < wb.ALPHA for r in fam)
+            lines.append(f"{wl} & {b} & {len(fam)} & {min(r['p'] for r in fam):.5f} & {at} & {rej} & "
+                         f"{tex_escape(wilcoxon_reading(at, rej, need))} " + r"\\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def outputs():
+    inputs = input_paths()
+    bodies = {"numbers.tex": numbers_tex(), "table_overhead.tex": table_overhead(),
+              "table_capacity.tex": table_capacity(), "table_crossover.tex": table_crossover(),
+              "table_wilcoxon.tex": table_wilcoxon()}
+    return {name: with_header(name, body, inputs) for name, body in bodies.items()}
+
+
+def run(check, gen=None):
+    gen = gen or GEN
+    outs = outputs()
+    if not check:
+        os.makedirs(gen, exist_ok=True)
+    for name, text in outs.items():
+        out.write_or_check(os.path.join(gen, name), text, check)
+    return outs
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true")
+    args = ap.parse_args()
+    outs = run(args.check)
+    print("check ok" if args.check else f"wrote {len(outs)} files in {GEN}")
+
+
+if __name__ == "__main__":
+    main()
