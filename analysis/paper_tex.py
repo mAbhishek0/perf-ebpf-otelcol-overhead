@@ -213,6 +213,23 @@ def numbers():
         for col, tag in (("added_cores_lowest", "lo"), ("added_cores_highest", "hi")):
             out_.append((macro_name(r["workload"], r["mechanism"], r["scope"], "added", tag),
                          tex_escape(f"{float(r[col]):.3f}"), f"{src}, column {col}"))
+    # Events per unit of rate (request or I/O) and added CPU per event, at the lowest and highest rate:
+    # the points behind the Table III fits (crossover.cell_points, both blocks averaged per rate).
+    for wl in WLS:
+        for mech in MECHS:
+            for scope in SCOPES:
+                pts = xo.cell_points(wl, mech, scope)
+                rates = sorted({q["rate"] for q in pts})
+                src = f"analysis/crossover.py cell_points({wl}, {mech}, {scope}), mean of both blocks"
+                for tag, rate in (("lo", rates[0]), ("hi", rates[-1])):
+                    q = [t for t in pts if t["rate"] == rate]
+                    ev = statistics.mean(t["events_per_s"] for t in q)
+                    add = statistics.mean(t["added_cores"] for t in q)
+                    out_.append((macro_name(wl, mech, scope, "events", "per", "unit", tag), f"{ev / rate:.2f}",
+                                 f"{src} at {rate}: events_per_s / rate"))
+                    out_.append((macro_name(wl, mech, scope, "added", "us", "per", "event", tag),
+                                 tex_escape(f"{add / ev * 1e6:.2f}") if ev > 0 else "NA",
+                                 f"{src} at {rate}: added_cores / events_per_s, microseconds"))
     # nginx perf wide E4 with and without the transient run (sensitivity, outside the BH family).
     for s in nginx_sensitivity():
         src = (f"analysis/nginx_stats.py twoblock() sensitivity row {s['mechanism']} {s['scope']} {s['level']} "
@@ -253,10 +270,9 @@ def numbers():
         base = (r["workload"], r["mechanism"], r["scope"])
         for col, short in (("fixed_cost_cores", "fixed"), ("ns_per_event", "ns", ), ("cores_per_1000_rate", "per1000"),
                            ("r2_events", "r2events"), ("r2_rate", "r2rate")):
-            v = r[col]
-            if v != "NA":
-                v = f"{float(v):.0f}" if col == "ns_per_event" else f"{float(v):.3g}"
-            out_.append((macro_name(*base, "cross", short), v, f"{src}, column {col}"))
+            # same formats as table_crossover (fixed .3f, ns .0f, per 1000 .4f); R² keeps 3 significant digits
+            spec = {"fixed_cost_cores": ".3f", "ns_per_event": ".0f", "cores_per_1000_rate": ".4f"}.get(col, ".3g")
+            out_.append((macro_name(*base, "cross", short), na_fmt(r[col], spec), f"{src}, column {col}"))
         out_.append((macro_name(*base, "threshold"), tex_escape(r["threshold_rate"]), f"{src}, column threshold_rate"))
     pairs = crossover_pairs()
     for r in pairs:

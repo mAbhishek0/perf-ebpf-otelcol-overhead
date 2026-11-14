@@ -64,7 +64,7 @@ class T(unittest.TestCase):
         # levels with an effect, and the sign change of redis eBPF narrow p999 (L_summary.md note)
         self.assertEqual(v["redisEbpfNarrowPNineNineNineEffectNegLevels"], "E4")
         self.assertEqual(v["nginxPerfNarrowCpuEffectLevels"], "none")
-        # tracer CPU and drop rate match L_summary.md Table 1 (rounded to 3 places there 4)
+        # tracer CPU and drop rate match L_summary.md Table 1 (tracer CPU rounded to 3 decimals here, 4 there)
         self.assertEqual((v["nginxPerfWideTracerLo"], v["nginxPerfWideTracerHi"]), ("0.197", "0.917"))
         self.assertEqual(v["fioEbpfWideDropMaxPct"], "0.0120")
         self.assertEqual(v["nginxPerfWideDropMaxPct"], "0")
@@ -76,6 +76,11 @@ class T(unittest.TestCase):
         self.assertEqual(v["nginxPerfWideEFourPNinetyNineSens"], "+6.7")
         self.assertEqual(v["nginxEbpfCapCleanAbove"], "50000")
         self.assertEqual(v["nginxPerfCapCleanAbove"], "none")
+        # crossover macros use the table's formats, with a TeX minus sign
+        self.assertEqual(v["nginxPerfWideCrossPerOneZeroZeroZero"], "0.0500")
+        self.assertEqual(v["fioPerfWideCrossFixed"], "$-$0.035")
+        # events per I/O fall with the rate for fio perf wide (the reason its fixed cost is negative)
+        self.assertEqual((v["fioPerfWideEventsPerUnitLo"], v["fioPerfWideEventsPerUnitHi"]), ("6.95", "4.20"))
 
     def test_headers_and_check_ignores_only_commit_line(self):
         outs = p.outputs()
