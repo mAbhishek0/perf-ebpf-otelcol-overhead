@@ -114,6 +114,22 @@ class LintTest(unittest.TestCase):
         text = "8 cores. % lint: ok (setup)\nand 9 cores here.\n"
         self.assertEqual([n for n, _ in lint_numbers.offences(text)], [2])
 
+    def test_exit_code(self):
+        """Run the lint as a program on a temporary copy: 1 with an offence, 0 without."""
+        import shutil
+        import subprocess
+        import tempfile
+        here = os.path.dirname(os.path.abspath(__file__))
+        for text, want in (("CPU rose by 12 cores.\n", 1), ("A clean line.\n", 0)):
+            with self.subTest(want=want), tempfile.TemporaryDirectory() as tmp:
+                shutil.copy(os.path.join(here, "lint_numbers.py"), tmp)
+                os.mkdir(os.path.join(tmp, "sections"))
+                with open(os.path.join(tmp, "sections", "x.tex"), "w", encoding="utf-8") as f:
+                    f.write(text)
+                res = subprocess.run([sys.executable, "-I", os.path.join(tmp, "lint_numbers.py")],
+                                     capture_output=True, text=True)
+                self.assertEqual(res.returncode, want, res.stdout)
+
     def test_real_sections_clean(self):
         here = os.path.dirname(os.path.abspath(__file__))
         for name in os.listdir(os.path.join(here, "sections")):

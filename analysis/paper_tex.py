@@ -205,6 +205,18 @@ def numbers():
                          src + " wilcoxon_reading"))
     out_.append(("wilcoxonMinP", f"{wb.min_p(n):.5f}", f"analysis/wilcoxon_blocks.py min_p({n})"))
     out_.append(("wilcoxonNeedAtMin", str(need), f"analysis/wilcoxon_blocks.py min_rejectable_count(96, {n})"))
+    # Clock above the 2.9 GHz cap: rows of the 18 matrix CSVs with freq_verdict == out_of_band.
+    oob = []
+    for path in out.all_inputs():
+        with open(path, encoding="utf-8") as f:
+            oob += [r for r in csv.DictReader(f) if r["freq_verdict"] == "out_of_band"]
+    fsrc = "the 18 matrix CSVs (analysis/outputs.py all_inputs), rows freq_verdict == out_of_band"
+    out_.append(("freqOutOfBandRows", str(len(oob)), fsrc))
+    out_.append(("freqOutOfBandTraced", str(sum(r["traced"] in ("1", "true", "True") for r in oob)),
+                 fsrc + ", traced"))
+    ghz = [int(r["freq_max_khz"]) / 1e6 for r in oob]
+    out_.append(("freqOutOfBandMinGHz", f"{min(ghz):.2f}" if ghz else "NA", fsrc + ", min freq_max_khz / 1e6"))
+    out_.append(("freqOutOfBandMaxGHz", f"{max(ghz):.2f}" if ghz else "NA", fsrc + ", max freq_max_khz / 1e6"))
     return out_
 
 
