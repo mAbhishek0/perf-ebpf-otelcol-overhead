@@ -110,7 +110,8 @@ def second_level_ids():
     """{label: set of run_ids dropped}, from analysis/redis_levels.py's output."""
     out = {"second level, threshold 0.94": set(), "second level, threshold 0.95": set()}
     with open(os.path.join(ROOT, LEVELS_CSV), newline="") as f:
-        for r in csv.DictReader(f):
+        # skip the "# " provenance lines that redis_levels.py writes since 2026-11-14
+        for r in csv.DictReader(l for l in f if not l.startswith("#")):
             if r["level"] == "second":
                 out["second level, threshold 0.94"].add(r["run_id"])
             if float(r["ratio"]) < 0.95:

@@ -109,7 +109,14 @@ class T(unittest.TestCase):
         t = p.table_setup()
         self.assertIn(r"Kernel & \texttt{KERNEL} & \texttt{7.0.0-43-generic} & 23 of 23 \\", t)
         self.assertIn(r"\texttt{f6daac2445b0} & 23 of 23", t)  # nginx image id, cut to 12 digits
-        self.assertNotIn("(1)", t)  # no key varies among the files that carry it (L_setup.md)
+        # no listed key has more than one distinct value among the files that carry it (L_setup.md)
+        envs = []
+        for path in p.setup_files():
+            with open(path, encoding="utf-8") as f:
+                envs.append(p.sut.parse_env(f.read()))
+        d = p.sut.distinct(envs)
+        for _, _, key in p.SETUP_KEYS:
+            self.assertEqual(len(d.get(key, {})), 1, key)
 
     def test_headers_and_check_ignores_only_commit_line(self):
         outs = p.outputs()
