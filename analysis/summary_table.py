@@ -63,10 +63,10 @@ def rel(path):
 
 
 def sha256(path):
-    h = hashlib.sha256()
+    # CRLF -> LF first, as in nginx_stats.sha256: a Windows checkout (core.autocrlf)
+    # and a Linux clone then record the same checksum for the same committed file
     with open(path, "rb") as f:
-        h.update(f.read())
-    return h.hexdigest()
+        return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def git_head():
