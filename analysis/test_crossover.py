@@ -38,6 +38,24 @@ class T(unittest.TestCase):
         nan = float("nan")
         self.assertEqual(c.crossover([1, 2, 4], [0.2, nan, 0.3], [0.1, 0.1, 0.2], "a", "b"), "no sign change")
 
+    def test_keep_fit_rule(self):
+        self.assertTrue(c.keep_fit(2.0, 0.97))
+        self.assertTrue(c.keep_fit(2.0, 0.9))
+        self.assertFalse(c.keep_fit(2.0, 0.60))
+        self.assertFalse(c.keep_fit(-2.0, 0.99))
+        self.assertFalse(c.keep_fit(None, None))
+
+    def test_crossover_noise_rule(self):
+        # flips sign, but the largest difference is 0.02 cores: not reported
+        self.assertEqual(c.crossover([1, 2, 4], [0.01, 0.03, 0.01], [0.02, 0.01, 0.02], "a", "b"), c.NOISE_TEXT)
+        # same shape at 0.1 cores: reported
+        self.assertNotEqual(c.crossover([1, 2, 4], [0.1, 0.3, 0.1], [0.2, 0.1, 0.2], "a", "b"), c.NOISE_TEXT)
+
+    def test_fmt_no_negative_zero(self):
+        self.assertEqual(c.fmt(-0.0001, ".3f"), "0.000")
+        self.assertEqual(c.fmt(-0.011, ".3f"), "-0.011")
+        self.assertEqual(c.fmt("NA", ".3f"), "NA")
+
     def test_threshold(self):
         rows = [{"mechanism": "perf", "scope": "wide", "metric": "workload_cpu_cores", "rate_target": str(r),
                  "est_pct": str(e), "verdict": v}
