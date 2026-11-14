@@ -52,7 +52,7 @@ Each workload has its own rate ladder and unit, so a level such as E3 is not the
 ``The collector'' means scraper mode only; push mode over OTLP, whose cost would grow with the rate, is not measured.
 
 The load generator has its own cores here, for the reason in Section~\ref{sec:disc-lessons}.
-An earlier nginx-only pilot on another machine showed biases in both directions; those data are not part of this artifact, and we draw no quantitative claim from them.
+An earlier nginx-only pilot on another machine showed biases in both directions; those data are not analysed in this paper, and we draw no quantitative claim from them.
 
 \subsection{Construct Validity}\label{sec:threats-construct}
 \emph{Scope} is not the same change for each mechanism (Table~\ref{tab:mechanisms}, Section~\ref{sec:bg-scope}), so we compare mechanisms only within a scope.
@@ -69,4 +69,5 @@ We left the kernel's BPF run-time statistics off, because they add cost to every
 By contrast, perf opens its wide events on the workload CPUs only, so none of its sampling falls on the generator's CPUs.
 
 \emph{Throughput} is a manipulation check, because an open-loop generator below saturation gets the rate it asks for.
-Only the capacity test measures throughput loss, for perf and eBPF in wide scope, and its capacities are bounded by its rate grid.
+Only the capacity test measures throughput loss, for perf and eBPF in wide scope.
+Its rate grid only brackets each capacity, so the losses are lower bounds, and a loss smaller than one grid step cannot be seen.

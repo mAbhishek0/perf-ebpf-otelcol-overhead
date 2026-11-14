@@ -32,10 +32,11 @@ A result that is not detected is never read as no overhead.
 The paper makes four contributions.
 \begin{enumerate}
 \item \emph{One harness for three mechanisms.} It compares perf, eBPF and the collector on three workloads, in two scopes, at four levels, with two independent blocks per cell and exact tests with Benjamini-Hochberg correction (Section~\ref{sec:method}).
-\item \emph{Cost becomes lost throughput at the bottleneck.} In our workloads, tracing cut capacity only where its CPU landed on the resource that limits the workload.
-In wide scope, redis, which runs its commands on one thread, lost \NUM{redisPerfCapLossPct}\,\% of its capacity under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF; both are lower bounds.
-nginx lost \NUM{nginxPerfCapLossPct}\,\% under both mechanisms, also a lower bound; eBPF's value rests on one failed run.
-fio lost \NUM{fioPerfCapLossPct}\,\% at the step of the rate grid, because its drive limits it first (Section~\ref{sec:res-capacity}).
+\item \emph{Cost becomes lost throughput at the bottleneck.} On redis and fio, tracing cut capacity only where its CPU landed on the resource that limits the workload.
+In wide scope, redis, which runs its commands on one thread, lost \NUM{redisPerfCapLossMinPct}\,\% of its capacity under perf and \NUM{redisEbpfCapLossMinPct}\,\% under eBPF; both are lower bounds.
+fio showed no loss detectable at the \NUM{fioPerfCapGridStep}-IOPS step of the rate grid, because its drive limits it first (Section~\ref{sec:res-capacity}).
+nginx lost \NUM{nginxPerfCapLossMinPct}\,\% under both mechanisms, also a lower bound; eBPF's value rests on one failed run.
+We did not study which resource limits nginx, so this principle does not explain its loss.
 \item \emph{When eBPF's claim holds.} In narrow scope, eBPF's cost is modest, but it is not the cheapest mechanism.
 On nginx it adds \NUM{nginxEbpfNarrowAddedLo} to \NUM{nginxEbpfNarrowAddedHi} cores, against \NUM{nginxPerfNarrowAddedLo} to \NUM{nginxPerfNarrowAddedHi} cores for perf narrow (a comparison of estimates), and it raises redis's p99 at \NUM{redisEbpfNarrowPNinetyNineEffectLevels}.
 In wide scope, eBPF raises nginx's workload CPU less than perf does: by \NUM{nginxEbpfWideCpuEffectMin} to \NUM{nginxEbpfWideCpuEffectMax}\,\% under eBPF and \NUM{nginxPerfWideCpuEffectMin} to \NUM{nginxPerfWideCpuEffectMax}\,\% under perf.

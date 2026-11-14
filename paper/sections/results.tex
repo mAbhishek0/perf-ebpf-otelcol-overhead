@@ -79,9 +79,9 @@ It does not grow with the rate (there is no effect at E4), and the collector's c
 \subsection{RQ3: Throughput Loss and Drop Rate}\label{sec:res-capacity}
 \begin{table*}[tp]
 \centering
-\caption{Capacity and drop onset, wide scope. $\geq$ means the arm was clean at the top tested rate, so the true capacity, and the loss, may be larger.}
+\caption{Capacity and drop onset, wide scope. The rate grid only brackets each capacity. $[a, b)$: the arm was clean at $a$ and at every lower rate, and first failed at $b$. $\geq$: the arm was clean at every tested rate, so its capacity may be larger. Loss is a lower bound: the untraced capacity minus the first failing traced rate, as a share of the untraced capacity. Traced plateau (descriptive, not tested): the lowest to highest throughput a traced run served at rates above its capacity, rounded to 100.} % lint: ok (rounding rule)
 \label{tab:capacity}
-\small
+\footnotesize
 \input{generated/table_capacity}
 \end{table*}
 
@@ -94,26 +94,34 @@ It does not grow with the rate (there is no effect at E4), and the collector's c
 
 The main matrices cannot show throughput loss, because the generators hold their rate.
 The capacity test can (Table~\ref{tab:capacity}, Fig.~\ref{fig:capacity}).
-In these three workloads, tracing costs throughput only where its CPU lands on the bottleneck.
+On redis and fio, tracing costs throughput only where its CPU lands on the bottleneck.
 redis runs commands on one thread, and wide tracing raises redis's CPU by up to \NUM{redisPerfWideCpuEffectMax}\,\% under perf and \NUM{redisEbpfWideCpuEffectMax}\,\% under eBPF (RQ1).
-Untraced redis has a capacity of \NUM{redisPerfCapUntraced} req/s, because it was clean at the top tested rate.
-Traced, its capacity is \NUM{redisPerfCapTraced} req/s under perf and \NUM{redisEbpfCapTraced} req/s under eBPF.
-The loss is therefore \NUM{redisPerfCapLossPct}\,\% under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF; both are lower bounds.
-nginx loses \NUM{nginxPerfCapLossPct}\,\% under both mechanisms: its untraced capacity is \NUM{nginxPerfCapUntraced} req/s and its traced capacity \NUM{nginxPerfCapTraced} req/s.
+Untraced redis has a capacity of \NUM{redisPerfCapUntracedRange} req/s, because it was clean at every tested rate.
+Traced, redis was clean at \NUM{redisPerfCapTracedLo} req/s and first failed at \NUM{redisPerfCapTracedFirstFail} req/s under perf.
+Under eBPF it was clean at \NUM{redisEbpfCapTracedLo} req/s and first failed at \NUM{redisEbpfCapTracedFirstFail} req/s.
+The true traced capacity lies below the first failing rate.
+So the loss is at least the untraced capacity minus that rate: \NUM{redisPerfCapLossMinPct}\,\% under perf and \NUM{redisEbpfCapLossMinPct}\,\% under eBPF.
+Above their capacity, the traced runs served only \NUM{redisPerfCapPlateauLo} to \NUM{redisPerfCapPlateauHi} req/s under perf and \NUM{redisEbpfCapPlateauLo} to \NUM{redisEbpfCapPlateauHi} req/s under eBPF, whatever the target rate.
+This plateau is descriptive, not a tested capacity.
+nginx loses \NUM{nginxPerfCapLossMinPct}\,\% under both mechanisms: its untraced capacity is \NUM{nginxPerfCapUntracedRange} req/s, and both traced arms were clean at \NUM{nginxPerfCapTracedLo} req/s and first failed at \NUM{nginxPerfCapTracedFirstFail} req/s.
+We did not study which resource limits nginx, so the bottleneck principle does not explain this loss.
 eBPF's nginx capacity rests on one failed run, a start-of-window transient, and the eBPF arm was clean again at \NUM{nginxEbpfCapCleanAbove} req/s.
-fio shows no loss at the 2000-IOPS step of the rate grid: the drive limits both arms at \NUM{fioPerfCapUntraced} IOPS, before tracing matters. % lint: ok (design fact: capacity rate grid step)
+fio shows no loss detectable at the \NUM{fioPerfCapGridStep}-IOPS step of the rate grid.
+The drive limits both arms, untraced and traced, before tracing matters: under both mechanisms they were clean at \NUM{fioPerfCapTracedLo} IOPS and failed at \NUM{fioPerfCapTracedFirstFail} IOPS.
 
 Events are almost never lost.
-In the main matrices only two cells lost events: at most \NUM{fioEbpfWideDropMaxPct}\,\% of them (fio, eBPF wide) and \NUM{redisEbpfWideDropMaxPct}\,\% (redis, eBPF wide).
+In the main matrices, \NUM{dropCellCount} cells lost events, in \NUM{dropGroupCount} workload--mechanism--scope groups: fio under eBPF wide at \NUM{fioEbpfWideDropLevels}, and redis under eBPF wide at \NUM{redisEbpfWideDropLevels}.
+At most \NUM{fioEbpfWideDropMaxPct}\,\% of events were lost in a fio run and \NUM{redisEbpfWideDropMaxPct}\,\% in a redis run.
 In the capacity test only perf on nginx shows a real drop onset, at \NUM{nginxPerfDropOnset} req/s.
 fio under eBPF lost events at \NUM{fioEbpfDropOnset} IOPS, but eBPF wide also loses a few events in the main matrix at the lowest fio rate.
 These are rare kernel submit failures at every rate, not an onset.
 
 \subsection{RQ4: Scope}\label{sec:res-scope}
-For perf, narrow scope is nearly free (Fig.~\ref{fig:narrow}).
+For perf, narrow scope is nearly free on nginx and redis, but not on fio (Fig.~\ref{fig:narrow}).
 No effect is detected on nginx.
 On redis, perf narrow shows only tiny effects: workload CPU \NUM{redisPerfNarrowCpuEffectMax}\,\% at \NUM{redisPerfNarrowCpuEffectLevels}, p50 \NUM{redisPerfNarrowPFiftyEffectMin}\,\% at \NUM{redisPerfNarrowPFiftyEffectLevels}, and p999 \NUM{redisPerfNarrowPNineNineNineEffectMin}\,\% at \NUM{redisPerfNarrowPNineNineNineEffectLevels}.
 On fio, it raises workload CPU by \NUM{fioPerfNarrowCpuEffectMin} to \NUM{fioPerfNarrowCpuEffectMax}\,\% at \NUM{fioPerfNarrowCpuEffectLevels} and p50 by \NUM{fioPerfNarrowPFiftyEffectMax}\,\%.
+Its threshold rate there is \NUM{fioPerfNarrowThreshold} IOPS, the lowest tested rate, so perf narrow already passes the 5\,\% threshold on fio (Section~\ref{sec:res-crossover}). % lint: ok (design rule: threshold)
 Its tracer CPU rounds to \NUM{nginxPerfNarrowTracerHi} cores on every workload.
 For eBPF, narrow scope saves less.
 On nginx it still adds \NUM{nginxEbpfNarrowCpuEffectMin} to \NUM{nginxEbpfNarrowCpuEffectMax}\,\% workload CPU (wide: \NUM{nginxEbpfWideCpuEffectMin} to \NUM{nginxEbpfWideCpuEffectMax}\,\%), with no latency effect.

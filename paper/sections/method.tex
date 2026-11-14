@@ -22,7 +22,7 @@ The workload runs on CPUs 0, 2, 4 and 6, the whole first L3 cache group.
 The tracer runs on CPUs 8 and 10.
 The load generator runs on CPUs 12 and 14, which also hold the operating system's services and interrupts.
 The generator has its own cores because sharing cores with the tracer adds contention to the traced arm only, and how it moves latency depends on the mechanism, so its sign cannot be known in advance (Section~\ref{sec:disc-lessons}).
-An earlier nginx-only pilot on another machine showed biases in both directions; those data are not part of this artifact, and we draw no quantitative claim from them.
+An earlier nginx-only pilot on another machine showed biases in both directions; those data are not analysed in this paper, and we draw no quantitative claim from them.
 
 \subsection{Workloads and Rate Levels}\label{sec:method-workloads}
 % Sources: <workload>/pilot.env (ladders and knobs), fio/fio.env, redis-memtier/redis.env, common/config.env.
@@ -137,9 +137,14 @@ A capacity test therefore runs perf and eBPF in wide scope up to and past each w
 The rates were 40000--50000 req/s for nginx, 36000--42000 IOPS for fio and 20000--50000 req/s for redis, each one A-B-A bracket with three traced runs. % lint: ok (configuration: capacity rates)
 An arm (untraced or traced) is \emph{clean} at a rate if the bracket passed the drift check and every run had no errors. % lint: ok (design rule)
 Every run must also serve at least 99\,\% of the target rate, with p99 below ten times the lowest rate's median untraced p99. % lint: ok (design rule)
-\emph{Capacity} is the highest rate at which an arm is clean, and clean at every lower rate; if that is the top rate, capacity is only at least that rate.
+\emph{Capacity} is the highest rate at which an arm is clean, and clean at every lower rate.
+The grid only brackets the true capacity: it lies between that rate and the first rate at which the arm failed, or is at least the top rate if the arm never failed.
+We report the throughput loss as a lower bound: the untraced capacity minus the first failing traced rate, as a share of the untraced capacity.
+We take the first failing rate, not the highest clean one, because the true traced capacity lies below it, so the bound can never overstate the loss.
+Above its capacity, the throughput a traced arm still served is given as a descriptive plateau, not a tested value.
 The \emph{drop onset} is the lowest rate at which a traced run lost an event.
 These criteria were fixed before any capacity data.
+The loss bound was not: until the final review it used the highest clean traced rate, which is not a lower bound, so we changed it after seeing the data.
 
 \subsection{Cost per Event and Crossovers}\label{sec:method-crossover}
 % Source: analysis/crossover.py docstring (rules and the post-hoc paragraph).

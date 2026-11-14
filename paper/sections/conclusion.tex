@@ -6,9 +6,11 @@
 perf wide raised workload CPU at every level on every workload, and eBPF wide less so (a comparison of estimates).
 The collector's tracer CPU did not change with the rate.
 \emph{RQ2:} latency rose where wide tracing runs on the request path, notably on nginx under eBPF and on redis under perf and eBPF; eBPF narrow raised redis's p99 at the higher levels, and its p999 fell at the highest.
-\emph{RQ3:} tracing cut capacity only at the bottleneck: redis lost \NUM{redisPerfCapLossPct}\,\% under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF (lower bounds), and fio lost none at the step of the rate grid.
+\emph{RQ3:} on redis and fio, tracing cut capacity only at the bottleneck: redis lost \NUM{redisPerfCapLossMinPct}\,\% under perf and \NUM{redisEbpfCapLossMinPct}\,\% under eBPF (lower bounds), and fio showed no loss detectable at the step of the rate grid.
+nginx lost \NUM{nginxPerfCapLossMinPct}\,\% under both mechanisms, for a reason we did not study.
 Only perf on nginx showed a real drop onset in the capacity test, at \NUM{nginxPerfDropOnset} req/s; eBPF wide lost a few events in the main matrices on fio and redis (at most \NUM{fioEbpfWideDropMaxPct}\,\%), on fio at every rate from rare kernel submit failures; this is not an onset.
-\emph{RQ4:} perf narrow was nearly free, with small effects on fio and redis only; eBPF narrow saved less, because its probes filter after they fire.
+\emph{RQ4:} perf narrow was nearly free on nginx and redis, but not on fio, where it raised workload CPU by \NUM{fioPerfNarrowCpuEffectMin} to \NUM{fioPerfNarrowCpuEffectMax}\,\% at \NUM{fioPerfNarrowCpuEffectLevels}.
+eBPF narrow saved less, because its probes filter after they fire.
 \emph{RQ5:} eBPF narrow passes the 5\,\% threshold at the lowest tested rate, and no pair of mechanisms changes order within the tested rates (descriptive, with post hoc reporting rules). % lint: ok (design rule: threshold)
 eBPF's claim holds as ``less CPU than perf in wide scope''.
 In narrow scope its cost is modest, but not the cheapest.

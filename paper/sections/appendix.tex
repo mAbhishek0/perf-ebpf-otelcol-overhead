@@ -72,10 +72,14 @@ The bulky per-run files are not in the repository: perf's \nolinkurl{perf.data},
 No analysis script reads them.
 
 \emph{Analysis.}
-Run these from the repository root, in WSL or Linux, with Python 3.14.4 (standard library only; \nolinkurl{figures.py} also needs matplotlib).
+Run these from the repository root, in WSL or Linux.
+They need Python 3.14.4 and its standard library; \nolinkurl{figures.py} also needs matplotlib. % lint: ok (environment versions)
+We used Ubuntu 26.04 in WSL and its apt packages: Python 3.14.4 from \texttt{python3}, and matplotlib 3.10.7+dfsg1 from \texttt{python3-matplotlib}. % lint: ok (environment versions)
 Each script writes a header with the harness commit, the Python version and the sha256 of every input.
+The committed outputs were generated at commit \texttt{cbe28699}, the commit named in their headers; later commits change only the paper text and the docs. % lint: ok (commit hash)
 With \texttt{-{}-check}, it recomputes its outputs and fails if they differ from the committed ones.
-Only the harness-commit line is ignored, so the check also fails under another Python version.
+The check ignores only the harness-commit line, so it fails under another Python version.
+The one exception is the figures' check: it also ignores the matplotlib version, so a pip install of the same matplotlib passes it.
 Each checksum is taken after converting Windows line endings to Unix ones, so it does not depend on how the files were checked out.
 \begin{scriptsize}
 \begin{verbatim}

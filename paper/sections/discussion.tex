@@ -1,26 +1,27 @@
 \section{Discussion and Guidance}\label{sec:discussion}
 % Builds on Section~\ref{sec:results}; every number is a macro from paper/generated/numbers.tex.
-% Platform S is mentioned only as motivation: its data are not in this repository, and no claim rests on them.
+% Platform S is mentioned only as motivation: its data are not analysed in this paper, and no claim rests on them.
 
 This section turns the results into advice.
 All of it comes from one laptop and three workloads.
 Each rule below holds for what we measured; we do not claim it holds elsewhere.
 
 \subsection{Cost Becomes Throughput Loss at the Bottleneck}\label{sec:disc-bottleneck}
-In our three workloads, tracing cost turned into lost throughput only where it landed on the resource that limits the workload.
+On redis and fio, tracing cost turned into lost throughput only where it landed on the resource that limits the workload.
 redis runs its commands on one thread.
 Untraced, redis uses \NUM{redisPerfWideUntracedCpuHi} cores at E4.
 Wide tracing raises redis's CPU by \NUM{redisPerfWideCpuEffectMin} to \NUM{redisPerfWideCpuEffectMax}\,\% under perf and \NUM{redisEbpfWideCpuEffectMin} to \NUM{redisEbpfWideCpuEffectMax}\,\% under eBPF.
 We measure CPU per control group, not per thread, so we cannot show where on the thread the time goes.
 Because one thread does the work, we read the extra time as coming out of that thread's headroom.
-redis lost \NUM{redisPerfCapLossPct}\,\% of its capacity under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF; both are lower bounds.
+redis lost \NUM{redisPerfCapLossMinPct}\,\% of its capacity under perf and \NUM{redisEbpfCapLossMinPct}\,\% under eBPF; both are lower bounds.
 fio is the opposite case.
-In the main matrix perf wide adds up to \NUM{fioPerfWideAddedHi} cores, but the drive limits untraced and traced runs alike at \NUM{fioPerfCapUntraced} IOPS, so fio lost no capacity at the step of the rate grid.
-nginx lost \NUM{nginxPerfCapLossPct}\,\% under both mechanisms; we did not study which resource limits it.
+In the main matrix perf wide adds up to \NUM{fioPerfWideAddedHi} cores, but the drive limits untraced and traced runs alike, so fio showed no loss detectable at the \NUM{fioPerfCapGridStep}-IOPS step of the rate grid.
+nginx lost \NUM{nginxPerfCapLossMinPct}\,\% under both mechanisms.
+We did not study which resource limits nginx, so the principle above does not explain this loss; it rests on redis and fio only.
 eBPF's value is uncertain: it rests on one failed run, and the eBPF arm was clean again at \NUM{nginxEbpfCapCleanAbove} req/s.
 
 So ask where the tracing cost lands, not only how large it is.
-On redis, a cost that looks moderate in cores removed most of the headroom.
+On redis, a cost that looks moderate in cores removed \NUM{redisPerfCapLossMinPct}\,\% of the capacity under perf.
 
 \subsection{When eBPF's Low-Overhead Claim Holds}\label{sec:disc-ebpf}
 The common claim is that eBPF tracing is cheap.
@@ -68,7 +69,7 @@ That kind of tracing has been studied separately~\cite{nou2025tracing}; we did n
 If they share cores, the traced arm gets extra contention that the untraced arm does not.
 How that contention moves latency depends on the mechanism, so its sign cannot be known in advance.
 A co-located cell is therefore neither an upper nor a lower bound.
-An earlier nginx-only pilot on another machine showed biases in both directions; those data are not part of this artifact, and we draw no quantitative claim from them.
+An earlier nginx-only pilot on another machine showed biases in both directions; those data are not analysed in this paper, and we draw no quantitative claim from them.
 This is why Platform L gives the generator its own cores (Section~\ref{sec:method-testbed}).
 
 \emph{One block of six traced runs is too few for a 96-test correction.}
