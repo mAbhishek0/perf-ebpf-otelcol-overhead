@@ -13,13 +13,16 @@ throughput is a manipulation check, not tested). analysis/nginx_stats.py ran it 
 all three workloads (paper design 2026-11-14, section 4 item 5). Blocks are never pooled into one
 Wilcoxon test: that would be a new test chosen after the data.
 
-Why the result is null by construction: with n = 6 the smallest two-sided p is 2/2^6 = 1/32, and BH
-over 96 tests rejects at that p only if at least 60 tests sit at it. The .md output states, per
-workload and block, how many did. The primary per-cell test is the two-block permutation test
+Why nginx and fio are null by construction, and redis is not: with n = 6 the smallest two-sided p is
+2/2^6 = 1/32, and BH over 96 tests rejects at that p only if at least 60 tests sit at it. nginx and fio
+never reach 60, so nothing can be rejected. redis does: 61 of 96 tests in block 1 and 68 in block 2
+sit at the minimum p, and BH rejects all of them. The .md output states, per workload and block, how
+many did. The primary per-cell test is the two-block permutation test
 (analysis/twoblock_stats.py, README timeline 28); this output goes to the paper's appendix.
 Shared output plumbing (paths, header, write/check) is in analysis/outputs.py.
 """
 import argparse
+import csv
 import math
 import os
 import statistics
@@ -39,7 +42,6 @@ COLS = ["workload", "block", "mechanism", "scope", "level", "rate_target", "metr
 
 
 def load_cells(wl, block):
-    import csv
     cells = {}
     for mech in out.MECHS:
         with open(os.path.join(ROOT, out.csv_path(wl, mech, block)), newline="", encoding="utf-8") as f:
@@ -95,19 +97,24 @@ def render():
     rows = [r for wl in out.WORKLOADS for b in out.BLOCKS for r in family(wl, b)]
     paths = out.all_inputs()
     csv_text = "\n".join(out.header("wilcoxon_blocks.py", paths, "# ")) + "\n" + out.to_csv(rows, COLS)
-    need = min_rejectable_count(96, 6)
+    n = rows[0]["n_traced"]
+    m = len([r for r in rows if r["workload"] == rows[0]["workload"] and r["block"] == rows[0]["block"]])
+    need = min_rejectable_count(m, n)
     md = ["# Pre-registered Wilcoxon test per block, Platform L (generated, do not edit)", ""]
     md += [l + "  " for l in out.header("wilcoxon_blocks.py", paths, "")]
-    md += ["", f"Smallest attainable p at n = 6: {min_p(6):.5f}. BH over 96 tests rejects only if at least "
+    md += ["", f"Smallest attainable p at n = {n}: {min_p(n):.5f}. BH over {m} tests rejects only if at least "
            f"{need} tests sit at that minimum.", "",
            "| workload | block | tests | min p | tests at min p | rejected (q < 0.05) |", "|---|---|---|---|---|---|"]
     for wl in out.WORKLOADS:
         for b in out.BLOCKS:
             fam = [r for r in rows if r["workload"] == wl and r["block"] == b]
             mp = min(r["p"] for r in fam)
-            at = sum(abs(r["p"] - min_p(6)) < 1e-12 for r in fam)
+            at = sum(abs(r["p"] - min_p(n)) < 1e-12 for r in fam)
             rej = sum(r["q_bh"] < ALPHA for r in fam)
             md.append(f"| {wl} | {b} | {len(fam)} | {mp:.5f} | {at} | {rej} |")
+    md += ["", "Note on the redis rows: these rejections are per-block results, not effect sizes. The "
+           "two-block test (with its noise floor, analysis/twoblock_stats.py) stays the primary "
+           "per-cell result."]
     return csv_text, "\n".join(md) + "\n"
 
 
