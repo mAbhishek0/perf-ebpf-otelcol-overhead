@@ -4,9 +4,9 @@ We compare perf, eBPF (BCC only) and an OpenTelemetry Collector in scraper mode 
 Each cell is an A-B-A bracket repeated in two independent blocks and tested with an exact permutation test and Benjamini-Hochberg correction; a capacity test measures throughput loss.
 Wide tracing raised nginx's workload CPU by \NUM{nginxPerfWideCpuEffectMin} to \NUM{nginxPerfWideCpuEffectMax}\,\% under perf and \NUM{nginxEbpfWideCpuEffectMin} to \NUM{nginxEbpfWideCpuEffectMax}\,\% under eBPF (eBPF's figure is a lower bound).
 Tracing cut capacity only where its cost landed on the bottleneck.
-redis, which runs commands on one thread, lost \NUM{redisPerfCapLossPct}\,\% of its capacity under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF (lower bounds), while fio, limited by its drive, lost none at the step of the rate grid.
+redis, with one command thread, lost \NUM{redisPerfCapLossPct}\,\% of its capacity under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF (lower bounds), while fio, limited by its drive, lost none at the step of the rate grid.
 In narrow scope, eBPF's cost is modest, but it is not the cheapest: perf narrow adds less CPU.
 In wide scope, eBPF adds less CPU than perf but not reliably less tail latency: on nginx its p999 rose by \NUM{nginxEbpfWidePNineNineNineEffectMin} to \NUM{nginxEbpfWidePNineNineNineEffectMax}\,\% at every level.
-These mechanism comparisons are of estimates, not tested differences.
-The collector's cost was small and did not change with the rate.
+These comparisons are of estimates, not tested differences.
+The collector's cost was small and flat, with a few small effects of unknown cause.
 Our guidance: filter as early as the mechanism allows, and ask where the cost lands, not only how large it is.

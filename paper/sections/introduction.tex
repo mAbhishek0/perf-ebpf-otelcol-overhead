@@ -5,13 +5,13 @@
 Observability tools watch a running service so that its operators can see what it does.
 They are not free.
 They use CPU time, and they can slow the requests they watch.
-eBPF is often promoted as a low-overhead way to trace Linux.
+eBPF is often promoted as a low-overhead way to trace Linux~\cite{rezvani2024ispass}.
 Its programs run inside the kernel and can pass only the wanted data to user space (Section~\ref{sec:bg-ebpf}).
 Its cost is rarely measured cleanly against the tools people would otherwise use: a system profiler such as perf, or a telemetry collector running beside the service.
 Of the papers we found, none measures perf, eBPF and a collector side by side on several services at several rates (Section~\ref{sec:related}).
 
 This paper asks one central question: when does eBPF's low-overhead claim hold, compared with perf and an OpenTelemetry Collector?
-We split it into five research questions.
+We split it into five questions.
 \begin{description}
 \item[RQ1.] How much CPU does each mechanism add, in the workload and in its own process, as the rate grows?
 \item[RQ2.] How do p50, p99 and p999 latency change?
@@ -38,7 +38,7 @@ nginx lost \NUM{nginxPerfCapLossPct}\,\% under both mechanisms, also a lower bou
 fio lost \NUM{fioPerfCapLossPct}\,\% at the step of the rate grid, because its drive limits it first (Section~\ref{sec:res-capacity}).
 \item \emph{When eBPF's claim holds.} In narrow scope, eBPF's cost is modest, but it is not the cheapest mechanism.
 On nginx it adds \NUM{nginxEbpfNarrowAddedLo} to \NUM{nginxEbpfNarrowAddedHi} cores, against \NUM{nginxPerfNarrowAddedLo} to \NUM{nginxPerfNarrowAddedHi} cores for perf narrow (a comparison of estimates), and it raises redis's p99 at \NUM{redisEbpfNarrowPNinetyNineEffectLevels}.
-In wide scope, eBPF adds less CPU than perf: nginx's workload CPU rises by \NUM{nginxEbpfWideCpuEffectMin} to \NUM{nginxEbpfWideCpuEffectMax}\,\% under eBPF and \NUM{nginxPerfWideCpuEffectMin} to \NUM{nginxPerfWideCpuEffectMax}\,\% under perf.
+In wide scope, eBPF raises nginx's workload CPU less than perf does: by \NUM{nginxEbpfWideCpuEffectMin} to \NUM{nginxEbpfWideCpuEffectMax}\,\% under eBPF and \NUM{nginxPerfWideCpuEffectMin} to \NUM{nginxPerfWideCpuEffectMax}\,\% under perf.
 This is a comparison of estimates, not a tested difference, and eBPF's added CPU is a lower bound.
 eBPF does not reliably cost less latency: on nginx its p999 rises by \NUM{nginxEbpfWidePNineNineNineEffectMin} to \NUM{nginxEbpfWidePNineNineNineEffectMax}\,\% at every level, against \NUM{nginxPerfWidePNineNineNineEffectMin} to \NUM{nginxPerfWidePNineNineNineEffectMax}\,\% at \NUM{nginxPerfWidePNineNineNineEffectLevels} for perf (Section~\ref{sec:disc-ebpf}).
 \item \emph{Two measurement lessons.} First, a load generator that shares cores with the tracer adds contention to the traced arm only, and its sign depends on the mechanism, so a co-located cell is neither an upper nor a lower bound; we state this as an argument, not as a measured result.
