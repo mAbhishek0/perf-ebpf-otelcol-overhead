@@ -1,2 +1,55 @@
 \section{Introduction}\label{sec:intro}
-% Motivation, research questions, contributions.
+% Written last (paper task 14). It summarises the finished sections and adds no new claim.
+% Every number is a macro from paper/generated/numbers.tex (analysis/paper_tex.py).
+
+Observability tools watch a running service so that its operators can see what it does.
+They are not free.
+They use CPU time, and they can slow the requests they watch.
+eBPF is often promoted as a low-overhead way to trace Linux.
+Its programs run inside the kernel and can pass only the wanted data to user space (Section~\ref{sec:bg-ebpf}).
+Its cost is rarely measured cleanly against the tools people would otherwise use: a system profiler such as perf, or a telemetry collector running beside the service.
+Of the papers we found, none measures perf, eBPF and a collector side by side on several services at several rates (Section~\ref{sec:related}).
+
+This paper asks one central question: when does eBPF's low-overhead claim hold, compared with perf and an OpenTelemetry Collector?
+We split it into five research questions.
+\begin{description}
+\item[RQ1.] How much CPU does each mechanism add, in the workload and in its own process, as the rate grows?
+\item[RQ2.] How do p50, p99 and p999 latency change?
+\item[RQ3.] How much throughput does each mechanism cost at capacity, and when does it start losing events?
+\item[RQ4.] How much does narrow scope save against wide scope?
+\item[RQ5.] At what rate does each mechanism's cost pass a threshold, or pass another mechanism's? When does eBPF's claim hold?
+\end{description}
+
+We answer them on one laptop, Platform L, with three services: the nginx web server, the fio storage benchmark and the redis key-value store.
+Each runs at four rate levels, E1--E4, that double from one to the next.
+The three mechanisms are perf, eBPF and the collector.
+Here eBPF means BCC only, and the collector means the OpenTelemetry Collector in scraper mode only.
+Each mechanism traces in two scopes: narrow scope traces only the workload, and wide scope traces everything on the workload's CPUs (for the collector, the whole host).
+Every cell runs as an A-B-A bracket with six traced runs, in two blocks in separate sessions.
+We report an \emph{effect} only where an exact two-block test passes a Benjamini-Hochberg correction and the estimate is at least the noise floor.
+A result that is not detected is never read as no overhead.
+
+The paper makes four contributions.
+\begin{enumerate}
+\item \emph{One harness for three mechanisms.} It compares perf, eBPF and the collector on three workloads, in two scopes, at four levels, with two independent blocks per cell and exact tests with Benjamini-Hochberg correction (Section~\ref{sec:method}).
+\item \emph{Cost becomes lost throughput at the bottleneck.} In our workloads, tracing cut capacity only where its CPU landed on the resource that limits the workload.
+In wide scope, redis, which runs its commands on one thread, lost \NUM{redisPerfCapLossPct}\,\% of its capacity under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF; both are lower bounds.
+nginx lost \NUM{nginxPerfCapLossPct}\,\% under both mechanisms, also a lower bound; eBPF's value rests on one failed run.
+fio lost \NUM{fioPerfCapLossPct}\,\% at the step of the rate grid, because its drive limits it first (Section~\ref{sec:res-capacity}).
+\item \emph{When eBPF's claim holds.} In narrow scope, eBPF's cost is modest, but it is not the cheapest mechanism.
+On nginx it adds \NUM{nginxEbpfNarrowAddedLo} to \NUM{nginxEbpfNarrowAddedHi} cores, against \NUM{nginxPerfNarrowAddedLo} to \NUM{nginxPerfNarrowAddedHi} cores for perf narrow (a comparison of estimates), and it raises redis's p99 at \NUM{redisEbpfNarrowPNinetyNineEffectLevels}.
+In wide scope, eBPF adds less CPU than perf: nginx's workload CPU rises by \NUM{nginxEbpfWideCpuEffectMin} to \NUM{nginxEbpfWideCpuEffectMax}\,\% under eBPF and \NUM{nginxPerfWideCpuEffectMin} to \NUM{nginxPerfWideCpuEffectMax}\,\% under perf.
+This is a comparison of estimates, not a tested difference, and eBPF's added CPU is a lower bound.
+eBPF does not reliably cost less latency: on nginx its p999 rises by \NUM{nginxEbpfWidePNineNineNineEffectMin} to \NUM{nginxEbpfWidePNineNineNineEffectMax}\,\% at every level, against \NUM{nginxPerfWidePNineNineNineEffectMin} to \NUM{nginxPerfWidePNineNineNineEffectMax}\,\% at \NUM{nginxPerfWidePNineNineNineEffectLevels} for perf (Section~\ref{sec:disc-ebpf}).
+\item \emph{Two measurement lessons.} First, a load generator that shares cores with the tracer adds contention to the traced arm only, and its sign depends on the mechanism, so a co-located cell is neither an upper nor a lower bound; we state this as an argument, not as a measured result.
+Second, one block of six traced runs is too few for a 96-test correction: the smallest Wilcoxon p is \NUM{wilcoxonMinP}, and a rejection needs at least \NUM{wilcoxonNeedAtMin} tests at that p.
+So the planned test is null by construction for nginx and fio; for redis the effects are large enough that it rejects.
+Two blocks give the test enough resolution (Section~\ref{sec:disc-lessons}).
+\end{enumerate}
+We also fit added CPU against the event rate.
+These fits are descriptive, and their reporting rules were chosen after seeing the first outputs.
+Within the tested rates, no pair of mechanisms changes order: there is no crossover (Section~\ref{sec:res-crossover}).
+
+Section~\ref{sec:background} explains where each mechanism spends CPU, and Section~\ref{sec:related} reviews related work.
+Section~\ref{sec:method} describes the method and Section~\ref{sec:results} the results.
+Section~\ref{sec:discussion} turns them into guidance, Section~\ref{sec:threats} lists the threats to validity, and Section~\ref{sec:conclusion} concludes.
