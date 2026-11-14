@@ -59,6 +59,24 @@ class T(unittest.TestCase):
         self.assertTrue(v["redisBlockOneWilcoxonReading"].startswith("BH rejects 61"))
         self.assertEqual(v["redisBlockTwoWilcoxonRejected"], "68")
 
+    def test_results_section_values(self):
+        v = {n: val for n, val, _ in p.numbers()}
+        # levels with an effect, and the sign change of redis eBPF narrow p999 (L_summary.md note)
+        self.assertEqual(v["redisEbpfNarrowPNineNineNineEffectNegLevels"], "E4")
+        self.assertEqual(v["nginxPerfNarrowCpuEffectLevels"], "none")
+        # tracer CPU and drop rate match L_summary.md Table 1 (rounded to 3 places there 4)
+        self.assertEqual((v["nginxPerfWideTracerLo"], v["nginxPerfWideTracerHi"]), ("0.197", "0.917"))
+        self.assertEqual(v["fioEbpfWideDropMaxPct"], "0.0120")
+        self.assertEqual(v["nginxPerfWideDropMaxPct"], "0")
+        # untraced absolute values (L_absolute.csv) and added cores (L_crossover.csv)
+        self.assertEqual(v["redisPerfWideUntracedCpuHi"], "0.431")
+        self.assertEqual(v["fioPerfWideAddedHi"], "0.867")
+        # nginx perf wide E4: with and without the transient run (nginx_L_twoblock_stats.md Sensitivity)
+        self.assertEqual(v["nginxPerfWideEFourPNinetyNineWith"], "+216.9")
+        self.assertEqual(v["nginxPerfWideEFourPNinetyNineSens"], "+6.7")
+        self.assertEqual(v["nginxEbpfCapCleanAbove"], "50000")
+        self.assertEqual(v["nginxPerfCapCleanAbove"], "none")
+
     def test_headers_and_check_ignores_only_commit_line(self):
         outs = p.outputs()
         for name, text in outs.items():

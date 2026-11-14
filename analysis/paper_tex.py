@@ -24,6 +24,13 @@ Rules for the values (decided with the user, 2026-11-14):
     set in analysis/twoblock_stats.py and analysis/nginx_stats.py). Levels without an effect do not
     count. A cell with no effect level gives NA. ...EffectCount is the number of such levels (of 4).
   * NA stays NA: a value that an earlier analysis withheld is never turned into 0.
+  * ...EffectLevels and ...EffectNegLevels name the levels with an effect (and with a negative one),
+    or "none". Tracer CPU (...TracerLo/Hi) and the largest drop rate (...DropMaxPct, in %) use the same
+    rows and rules as L_summary.md. ...UntracedCpuLo/Hi and ...UntracedPNinetyNineLo/Hi are the untraced
+    values at E1 and E4 from L_absolute.csv; ...AddedLo/Hi are added cores from L_crossover.csv.
+  * The nginx perf wide E4 sensitivity values (...With, ...Sens, ...SensLo/Hi) are recomputed with
+    nginx_stats.twoblock(), the function that printed them in nginx_L_twoblock_stats.md; they are
+    outside the BH family and never an effect.
   * The Wilcoxon macros say per workload what the result is: nginx and fio are null by construction
     (too few tests at the minimum p for BH to reject), redis is not.
 """
@@ -32,11 +39,13 @@ import csv
 import functools
 import os
 import re
+import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import capacity_report as cap  # noqa: E402
 import crossover as xo  # noqa: E402
+import nginx_stats as nsx  # noqa: E402
 import outputs as out  # noqa: E402
 import summary_table as st  # noqa: E402
 import wilcoxon_blocks as wb  # noqa: E402
@@ -136,6 +145,13 @@ def crossover_pairs():
     return read_commented_csv(os.path.join(RES, "L_crossover_pairs.csv"))
 
 
+@functools.lru_cache(maxsize=None)
+def nginx_sensitivity():
+    """The nginx sensitivity rows (nginx_stats.SENSITIVITY), recomputed by the same function that wrote
+    nginx_L_twoblock_stats.md; that file prints them, the CSV does not."""
+    return tuple(nsx.twoblock(list(nsx.INPUTS_B2))[2])
+
+
 def numbers():
     """(macro name, value text, source). Extend while writing; keep sources exact."""
     out_ = []
@@ -155,6 +171,67 @@ def numbers():
                                  pct_tex(max(eff)) if eff else "NA", f"{how}: max est_pct"))
                     out_.append((macro_name(wl, mech, scope, short, "effect", "count"), str(len(eff)),
                                  f"{how}: number of levels"))
+                    lv = sorted(r["level"] for r in sel if r["verdict"] == "effect")
+                    neg = sorted(r["level"] for r in sel if r["verdict"] == "effect" and float(r["est_pct"]) < 0)
+                    out_.append((macro_name(wl, mech, scope, short, "effect", "levels"), ", ".join(lv) or "none",
+                                 f"{how}: levels"))
+                    out_.append((macro_name(wl, mech, scope, short, "effect", "neg", "levels"), ", ".join(neg) or "none",
+                                 f"{how} and est_pct < 0: levels"))
+    # Tracer CPU and drop rate per cell (summary_table.tracer_cell / drop_cell, same rows as L_summary.md).
+    for wl in WLS:
+        rows, mpaths = st.read_twoblock(os.path.join(RES, f"{wl}_L_twoblock_stats.csv"))
+        for mech in MECHS:
+            matrix = st.load_matrix([p for p in mpaths if p.endswith(f"_{mech}.csv")])
+            for scope in SCOPES:
+                rates = sorted({int(float(r["rate_target"])) for r in rows
+                                if r["mechanism"] == mech and r["scope"] == scope})
+                mx = [r for r in matrix if r["scope"] == scope]
+                src = f"{wl} {mech} matrix CSVs (both blocks), scope {scope}"
+                for tag, rate in (("lo", rates[0]), ("hi", rates[-1])):
+                    v = [float(r["tracer_cpu_cores"]) for r in mx if r["traced"] == "1"
+                         and int(float(r["rate_target"])) == rate and r["tracer_cpu_cores"] != "NA"]
+                    out_.append((macro_name(wl, mech, scope, "tracer", tag),
+                                 f"{statistics.median(v):.3f}" if v else "NA",
+                                 f"{src}: median tracer_cpu_cores of traced runs at {rate} (summary_table.tracer_cell)"))
+                d = st.drop_cell(mx)
+                out_.append((macro_name(wl, mech, scope, "drop", "max", "pct"), d,
+                             f"{src}: largest mech_drop_rate of any traced run, in % (summary_table.drop_cell)"))
+    # Untraced absolute values at the lowest and highest level (analysis/results/L_absolute.csv).
+    for r in read_commented_csv(os.path.join(RES, "L_absolute.csv")):
+        if r["level"] not in ("E1", "E4"):
+            continue
+        tag = "lo" if r["level"] == "E1" else "hi"
+        src = f"analysis/results/L_absolute.csv row {r['workload']} {r['mechanism']} {r['scope']} {r['level']}"
+        base = (r["workload"], r["mechanism"], r["scope"], "untraced")
+        out_.append((macro_name(*base, "cpu", tag), f"{float(r['untraced_cpu_cores']):.3f}",
+                     f"{src}, column untraced_cpu_cores"))
+        out_.append((macro_name(*base, "p99", tag), f"{float(r['untraced_p99_ms']):.2f}",
+                     f"{src}, column untraced_p99_ms"))
+    # Added cores at the lowest and highest level (analysis/results/L_crossover.csv).
+    for r in crossover_rows():
+        src = f"analysis/results/L_crossover.csv row {r['workload']} {r['mechanism']} {r['scope']}"
+        for col, tag in (("added_cores_lowest", "lo"), ("added_cores_highest", "hi")):
+            out_.append((macro_name(r["workload"], r["mechanism"], r["scope"], "added", tag),
+                         tex_escape(f"{float(r[col]):.3f}"), f"{src}, column {col}"))
+    # nginx perf wide E4 with and without the transient run (sensitivity, outside the BH family).
+    for s in nginx_sensitivity():
+        src = (f"analysis/nginx_stats.py twoblock() sensitivity row {s['mechanism']} {s['scope']} {s['level']} "
+               f"{s['metric']} (dropped {s['dropped']})")
+        short = dict(METRICS)[s["metric"]] if s["metric"] in dict(METRICS) else None
+        if short not in ("p99", "p999"):
+            continue
+        base = (s["mechanism"], s["scope"], s["level"], short)
+        for col, tag in (("est_with_pct", "with"), ("est_pct", "sens"), ("ci_lo_pct", "sens lo"), ("ci_hi_pct", "sens hi")):
+            out_.append((macro_name("nginx", *base, *tag.split()), tex_escape(f"{s[col]:+.1f}"), f"{src}, {col}"))
+    # redis: largest shift of any estimate when second-level runs are dropped.
+    rs = read_commented_csv(os.path.join(RES, "redis_L_twoblock_sensitivity.csv"))
+    out_.append(("redisSensMaxShiftPts", f"{max(abs(float(r['est_pct']) - float(r['est_with_pct'])) for r in rs):.1f}",
+                 "analysis/results/redis_L_twoblock_sensitivity.csv: max |est_pct - est_with_pct|, points"))
+    # fio: stored overhead minus overhead on fio's own CPU (start gate inside the window).
+    gc = [float(r["stored_minus_fio_own_pts"]) for r in read_commented_csv(os.path.join(RES, "fio_L_gate_check.csv"))]
+    gsrc = "analysis/results/fio_L_gate_check.csv column stored_minus_fio_own_pts"
+    out_.append(("fioGateCheckMinPts", tex_escape(f"{min(gc):+.2f}"), gsrc + ": min"))
+    out_.append(("fioGateCheckMaxPts", tex_escape(f"{max(gc):+.2f}"), gsrc + ": max"))
     # Capacity (wide scope; perf and eBPF).
     for wl in WLS:
         for mech, res in capacity(wl).items():
@@ -167,6 +244,9 @@ def numbers():
                          csrc + " (capacity_report.loss_text)"))
             out_.append((macro_name(wl, mech, "drop", "onset"), tex_escape(st.onset_text(res, cap.WORKLOADS[wl][2])),
                          csrc + " (summary_table.onset_text)"))
+            stray = res["cap_b"][2]
+            out_.append((macro_name(wl, mech, "cap", "clean", "above"), ", ".join(map(str, stray)) or "none",
+                         csrc + " (cap_b: traced rates clean above the first failure, not counted)"))
     # Crossover fits (NA stays NA) and pairs.
     for r in crossover_rows():
         src = f"analysis/results/L_crossover.csv row {r['workload']} {r['mechanism']} {r['scope']}"
@@ -229,7 +309,8 @@ def input_paths():
         capp += [cap.csv_path(m) for m in cap.MECHS]
     xop = [os.path.join(RES, "L_crossover.csv"), os.path.join(RES, "L_crossover_pairs.csv")]
     wlx = out.all_inputs()
-    return {"numbers.tex": tb + capp + xop + wlx, "table_overhead.tex": tb, "table_capacity.tex": capp,
+    extra = [os.path.join(RES, n) for n in ("L_absolute.csv", "redis_L_twoblock_sensitivity.csv", "fio_L_gate_check.csv")]
+    return {"numbers.tex": tb + capp + xop + wlx + extra, "table_overhead.tex": tb, "table_capacity.tex": capp,
             "table_crossover.tex": xop, "table_wilcoxon.tex": wlx}
 
 
