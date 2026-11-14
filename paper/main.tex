@@ -1,0 +1,30 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,booktabs,amsmath,siunitx,hyperref}
+\graphicspath{{../analysis/figures/}}
+\input{generated/numbers}
+
+\begin{document}
+\title{When Is eBPF Observability Cheap? A Measured Comparison of perf, eBPF and an OpenTelemetry Collector}
+\author{\IEEEauthorblockN{Abhishek Mandal}\IEEEauthorblockA{IIIT Bangalore}}
+\maketitle
+
+\begin{abstract}\input{sections/abstract}\end{abstract}
+
+\input{sections/introduction}
+\input{sections/background}
+\input{sections/related}
+\input{sections/method}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/threats}
+\input{sections/conclusion}
+
+% Task 7 removes this line once real citations exist in the sections.
+\nocite{gebai2018survey}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\appendix
+\input{sections/appendix}
+\end{document}

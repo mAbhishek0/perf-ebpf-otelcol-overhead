@@ -226,7 +226,8 @@ def with_header(name, body, inputs):
 
 
 def numbers_tex():
-    lines = ["% do not edit by hand", r"\newcommand{\NUM}[1]{\csname num@#1\endcsname}"]
+    lines = ["% do not edit by hand", r"\newcommand{\NUM}[1]{\ifcsname num@#1\endcsname\csname num@#1\endcsname\else"
+             r"\PackageError{numbers}{Undefined number macro '#1'}{Check the name against generated/numbers.tex.}\fi}"]
     for name, val, src in numbers():
         lines.append(rf"\expandafter\newcommand\csname num@{name}\endcsname{{{val}}} % source: {src}")
     return "\n".join(lines) + "\n"
