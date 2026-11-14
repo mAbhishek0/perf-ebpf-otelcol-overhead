@@ -7,11 +7,11 @@
 \subsection{Internal Validity}\label{sec:threats-internal}
 \emph{Drift check.}
 The bracket compares only A1 with A2, so it cannot see a change that comes and goes during the traced runs.
-Its p99 limit widens with the spread of the traced runs, so a noisy cell passes more easily.
+Its p99 limit (fio: p50) widens with the spread of the traced runs, so a noisy cell passes more easily.
 \NUM{driftTriesFailed} of \NUM{driftTriesRun} bracket tries failed and were repeated.
 
 \emph{Design changes after early data.}
-Four rules changed after a pilot or a failed run, each before the data it governs.
+Four things changed after a pilot or a failed run, each before the data it governs.
 (1) fio's first trial cell failed the drift check on all three tries, from CPU noise at the lowest rate and from p99 moving in steps, while its throughput and p50 stayed steady.
 fio's check then moved to p50, its CPU limit got a floor of 0.044 cores (the 90th percentile of differences between untraced runs in that cell), and every fio run now waits at least 2.0\,s at its start gate. % lint: ok (design rule)
 So fio's drift check is weaker than the others'.
@@ -19,8 +19,8 @@ So fio's drift check is weaker than the others'.
 redis switched to one thread with 50 connections; the two-thread data are archived and never pooled.
 (3) A few one-thread redis runs still settle on a slower level.
 We keep them, classify each run's level from redis's event-loop cycles, and repeat the redis tests without them (Section~\ref{sec:res-latency}).
-\NUM{redisLevelSecond} of \NUM{redisLevelRuns} runs are on that level, \NUM{redisLevelSecondUntraced} of them untraced and \NUM{redisLevelSecondCollector} in collector cells.
-The likely cause, unproven, is memtier's rate limiter, which sends each connection's requests in a burst every 20\,ms. % lint: ok (design fact: memtier pacing period)
+\NUM{redisLevelSecond} of \NUM{redisLevelRuns} runs are on that level, \NUM{redisLevelSecondUntraced} of them untraced and \NUM{redisLevelSecondCollector} in collector cells (not tested).
+Its cause is not known. memtier's 20\,ms bursts are one candidate, but a send capture did not separate the levels. % lint: ok (design fact: memtier pacing period)
 (4) A bug in wrk2's event loop caused one-second stalls in the first nginx perf matrix, traced and untraced alike; wrk2 was patched and those data are not used.
 Separately, two reporting rules for Table~\ref{tab:crossover} were chosen after seeing its first outputs (Section~\ref{sec:method-crossover}).
 
@@ -39,36 +39,34 @@ Nor do its small negative effects on redis CPU and p50; they are not an order ef
 One untested idea is that the collector's scrapes keep the processor out of its deepest idle states, so redis wakes faster.
 
 \emph{Coordinated omission.}
-memtier times each request from its actual send, not its scheduled send, so a stall partly hides itself; unlike wrk2, it does not correct for this, and neither did we.
-redis tails near saturation may be understated, in every arm.
-memtier and fio also send in small bursts, and latency includes the queueing these cause.
+memtier times each request from its actual send, not its scheduled send, so a stall partly hides itself.
+memtier does not correct for this, and neither did we.
+redis tails may be understated, most in the traced wide cells, which run nearer saturation, so redis tail effects there may be underestimates.
+Latency also includes queueing from memtier's and fio's small send bursts.
 
 \subsection{External Validity}\label{sec:threats-external}
 All data come from one laptop: one 8-core x86-64 processor with SMT and boost off, one QLC NVMe drive, and one kernel. % lint: ok (hardware description)
-Costs may differ on other processors, kernels and drives, and with SMT on.
 The three workloads are synthetic benchmarks with a fixed request mix.
 Each workload has its own rate ladder and unit, so a level such as E3 is not the same rate across workloads.
 ``eBPF'' means BCC only; event loss differs widely between eBPF libraries running the same tool~\cite[Section~3.1, p.~33]{machado2025snowflakes}.
-``The collector'' means scraper mode only; push mode over OTLP, whose cost grows with the rate, is not measured.
+``The collector'' means scraper mode only; push mode over OTLP, whose cost would grow with the rate, is not measured.
 
-The load generator has its own cores here, because sharing cores with the tracer adds contention to the traced arm only.
+The load generator has its own cores here, for the reason in Section~\ref{sec:disc-lessons}.
 An earlier nginx-only pilot on another machine showed biases in both directions; those data are not part of this artifact, and we draw no quantitative claim from them.
-So we cannot say how large that bias would be in a co-located setup.
 
 \subsection{Construct Validity}\label{sec:threats-construct}
-\emph{Scope} is not the same change for each mechanism (Section~\ref{sec:bg-scope}).
-perf's wide scope changes its target, raises sampling from 99 to 999\,Hz and adds system-call tracing.
-The collector's adds eight host-wide scrapers and shortens the interval from 15 to 1\,s; for fio it has one receiver fewer than for nginx and redis.
-eBPF's wide programs fire on every CPU and filter afterwards.
+\emph{Scope} is not the same change for each mechanism (Table~\ref{tab:mechanisms}, Section~\ref{sec:bg-scope}), so we compare mechanisms only within a scope.
 
 \emph{Event} also differs: a perf sample or system-call record, an eBPF record, or a collector metric point.
 So cost per event and drop rate are not comparable across mechanisms.
-A zero drop rate does not mean nothing was discarded, because eBPF's in-kernel filter drops events before the buffer.
+The drop rate counts only wanted events lost at the buffer.
+Events the in-kernel filter rejects are not counted, though they still cost CPU.
 Drop rates hold for our buffers: 512 pages per CPU for perf and eBPF, and a 512-entry queue for the collector.
 
-\emph{eBPF's added CPU} is a lower bound, for two reasons.
-Its in-kernel time is not broken out: the kernel's BPF run-time statistics charge a cost to every program run, and untraced runs attach no program, so the cost would fall on traced runs only.
-And probes that fire on the generator's CPUs are charged there, outside both measured columns.
+\emph{eBPF's added CPU} is a lower bound (Section~\ref{sec:method-metrics}): probe time on CPUs outside the workload's, and fio completions that interrupt the idle task, fall in neither column.
+Its in-kernel time is also not separated from workload CPU.
+We left the kernel's BPF run-time statistics off, because they add cost to every program run, and only traced runs have programs, so they would inflate the effect themselves.
+perf opens its wide events on the workload CPUs only, so none of its sampling falls on the generator's CPUs.
 
 \emph{Throughput} is a manipulation check, because an open-loop generator below saturation gets the rate it asks for.
 Only the capacity test measures throughput loss, for perf and eBPF in wide scope, and its capacities are bounded by its rate grid.
