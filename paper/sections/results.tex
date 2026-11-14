@@ -34,7 +34,7 @@ The single-block Wilcoxon results are in Appendix~\ref{sec:appendix}.
 Wide scope costs the most CPU (Table~\ref{tab:overhead}, Fig.~\ref{fig:wide}).
 Under perf, workload CPU rises by \NUM{nginxPerfWideCpuEffectMin} to \NUM{nginxPerfWideCpuEffectMax}\,\% on nginx, \NUM{fioPerfWideCpuEffectMin} to \NUM{fioPerfWideCpuEffectMax}\,\% on fio and \NUM{redisPerfWideCpuEffectMin} to \NUM{redisPerfWideCpuEffectMax}\,\% on redis.
 Each is an effect at every level.
-Under eBPF the rise is smaller: \NUM{nginxEbpfWideCpuEffectMin} to \NUM{nginxEbpfWideCpuEffectMax}\,\% on nginx, \NUM{fioEbpfWideCpuEffectMin} to \NUM{fioEbpfWideCpuEffectMax}\,\% on fio and \NUM{redisEbpfWideCpuEffectMin} to \NUM{redisEbpfWideCpuEffectMax}\,\% on redis, again at every level.
+Under eBPF the rise is smaller: \NUM{nginxEbpfWideCpuEffectMin} to \NUM{nginxEbpfWideCpuEffectMax}\,\% on nginx, \NUM{fioEbpfWideCpuEffectMin} to \NUM{fioEbpfWideCpuEffectMax}\,\% on fio and \NUM{redisEbpfWideCpuEffectMin} to \NUM{redisEbpfWideCpuEffectMax}\,\% on redis, again at every level (a comparison of estimates, not a tested difference).
 eBPF's numbers are a lower bound, because some probe time is charged to neither column (Section~\ref{sec:method-metrics}).
 
 The percentages hide how much work they are.
@@ -48,29 +48,29 @@ The tracer's own CPU grows with the rate for perf and eBPF.
 In nginx wide scope it rises from \NUM{nginxPerfWideTracerLo} to \NUM{nginxPerfWideTracerHi} cores under perf and from \NUM{nginxEbpfWideTracerLo} to \NUM{nginxEbpfWideTracerHi} cores under eBPF (the userspace tracer only).
 The collector's tracer CPU does not change with the rate: \NUM{nginxCollectorWideTracerLo} cores on nginx, \NUM{fioCollectorWideTracerLo} on fio and \NUM{redisCollectorWideTracerLo} on redis in wide scope, at every level.
 The collector shows no workload-CPU effect on nginx or fio.
-On redis it shows a small negative effect in both scopes (\NUM{redisCollectorWideCpuEffectMin}\,\% in wide scope at every level); its cause is not known.
+On redis it shows a small negative effect in both scopes (\NUM{redisCollectorWideCpuEffectMin}\,\% in wide scope at every level), and in wide scope also a small negative p50 effect (\NUM{redisCollectorWidePFiftyEffectMin} to \NUM{redisCollectorWidePFiftyEffectMax}\,\% at \NUM{redisCollectorWidePFiftyEffectLevels}); the cause is not known.
 
 \subsection{RQ2: Latency}\label{sec:res-latency}
 Latency rises where wide tracing runs on the request path.
 On nginx, eBPF wide raises p99 by \NUM{nginxEbpfWidePNinetyNineEffectMin} to \NUM{nginxEbpfWidePNinetyNineEffectMax}\,\% and p999 by \NUM{nginxEbpfWidePNineNineNineEffectMin} to \NUM{nginxEbpfWidePNineNineNineEffectMax}\,\%, at every level.
-Untraced nginx p99 is \NUM{nginxEbpfWideUntracedPNinetyNineLo}\,ms at the lowest level and \NUM{nginxEbpfWideUntracedPNinetyNineHi}\,ms at the highest.
+Untraced nginx p99, from the eBPF matrix, is \NUM{nginxEbpfWideUntracedPNinetyNineLo}\,ms at the lowest level and \NUM{nginxEbpfWideUntracedPNinetyNineHi}\,ms at the highest.
 perf wide affects nginx's tail less often: p99 at \NUM{nginxPerfWidePNinetyNineEffectLevels} (\NUM{nginxPerfWidePNinetyNineEffectMax}\,\%) and p999 at \NUM{nginxPerfWidePNineNineNineEffectLevels} (\NUM{nginxPerfWidePNineNineNineEffectMin} to \NUM{nginxPerfWidePNineNineNineEffectMax}\,\%).
 At E4, one traced run of block 2 opened with a start-of-window transient: one load-generator thread calibrated its timing badly, and the run's p99 jumped.
 With that run, the E4 p99 estimate is \NUM{nginxPerfWideEFourPNinetyNineWith}\,\%, and no effect is detected.
-Without it, the estimate is \NUM{nginxPerfWideEFourPNinetyNineSens}\,\% (interval \NUM{nginxPerfWideEFourPNinetyNineSensLo} to \NUM{nginxPerfWideEFourPNinetyNineSensHi}\,\%); this is a sensitivity check outside the BH family, not an effect.
-So on nginx, eBPF wide costs less CPU than perf wide but more tail latency.
+Without it, the estimate is \NUM{nginxPerfWideEFourPNinetyNineSens}\,\% (interval \NUM{nginxPerfWideEFourPNinetyNineSensLo} to \NUM{nginxPerfWideEFourPNinetyNineSensHi}\,\%); for p999 the values are \NUM{nginxPerfWideEFourPNineNineNineWith}\,\% with the run and \NUM{nginxPerfWideEFourPNineNineNineSens}\,\% without it (interval \NUM{nginxPerfWideEFourPNineNineNineSensLo} to \NUM{nginxPerfWideEFourPNineNineNineSensHi}\,\%). These are sensitivity checks outside the BH family, not effects.
+So on nginx, eBPF wide costs less CPU than perf wide but more tail latency (a comparison of estimates, not a tested difference).
 
-On redis, both wide mechanisms slow every request.
+On redis, both wide mechanisms slow the median request (p50) and the tail (p99).
 perf wide raises p50 by \NUM{redisPerfWidePFiftyEffectMin} to \NUM{redisPerfWidePFiftyEffectMax}\,\% and p99 by \NUM{redisPerfWidePNinetyNineEffectMin} to \NUM{redisPerfWidePNinetyNineEffectMax}\,\% at every level, and p999 by \NUM{redisPerfWidePNineNineNineEffectMin} to \NUM{redisPerfWidePNineNineNineEffectMax}\,\% at \NUM{redisPerfWidePNineNineNineEffectLevels}.
 eBPF wide raises p50 by \NUM{redisEbpfWidePFiftyEffectMin} to \NUM{redisEbpfWidePFiftyEffectMax}\,\% and p99 by \NUM{redisEbpfWidePNinetyNineEffectMin} to \NUM{redisEbpfWidePNinetyNineEffectMax}\,\%.
-Untraced redis p99 is \NUM{redisPerfWideUntracedPNinetyNineLo}\,ms at the lowest level and \NUM{redisPerfWideUntracedPNinetyNineHi}\,ms at the highest.
+Untraced redis p99, from the perf matrix, falls from \NUM{redisPerfWideUntracedPNinetyNineLo}\,ms at E1 to \NUM{redisPerfWideUntracedPNinetyNineHi}\,ms at E4; we did not study why.
 Even eBPF narrow raises redis's p99, by \NUM{redisEbpfNarrowPNinetyNineEffectMin} to \NUM{redisEbpfNarrowPNinetyNineEffectMax}\,\% at \NUM{redisEbpfNarrowPNinetyNineEffectLevels}.
 Its p999 effects change sign: up at the lower levels and down at \NUM{redisEbpfNarrowPNineNineNineEffectNegLevels}, for a range of \NUM{redisEbpfNarrowPNineNineNineEffectMin} to \NUM{redisEbpfNarrowPNineNineNineEffectMax}\,\%.
 eBPF wide's p999 does the same (\NUM{redisEbpfWidePNineNineNineEffectMin} to \NUM{redisEbpfWidePNineNineNineEffectMax}\,\%, negative at \NUM{redisEbpfWidePNineNineNineEffectNegLevels}).
 Dropping the redis runs on the second latency level (Section~\ref{sec:method-workloads}) moves no estimate by more than \NUM{redisSensMaxShiftPts} points.
 
 On fio, perf wide raises p999 by \NUM{fioPerfWidePNineNineNineEffectMin} to \NUM{fioPerfWidePNineNineNineEffectMax}\,\% at \NUM{fioPerfWidePNineNineNineEffectLevels}, and p99 by \NUM{fioPerfWidePNinetyNineEffectMin} to \NUM{fioPerfWidePNinetyNineEffectMax}\,\% at \NUM{fioPerfWidePNinetyNineEffectLevels}.
-Untraced fio p99 is \NUM{fioPerfWideUntracedPNinetyNineLo}\,ms at the lowest level and \NUM{fioPerfWideUntracedPNinetyNineHi}\,ms at the highest.
+Untraced fio p99, from the perf matrix, is \NUM{fioPerfWideUntracedPNinetyNineLo}\,ms at the lowest level and \NUM{fioPerfWideUntracedPNinetyNineHi}\,ms at the highest.
 eBPF shows no p99 or p999 effect on fio in either scope, only small p50 effects (at most \NUM{fioEbpfNarrowPFiftyEffectMax}\,\%).
 
 The collector shows no p99 or p999 effect in any cell but one: nginx wide p99 at \NUM{nginxCollectorWidePNinetyNineEffectLevels} (\NUM{nginxCollectorWidePNinetyNineEffectMax}\,\%).
@@ -94,25 +94,25 @@ It does not grow with the rate (there is no effect at E4), and the collector's c
 
 The main matrices cannot show throughput loss, because the generators hold their rate.
 The capacity test can (Table~\ref{tab:capacity}, Fig.~\ref{fig:capacity}).
-Tracing costs throughput only where its CPU lands on the bottleneck.
+In these three workloads, tracing costs throughput only where its CPU lands on the bottleneck.
 redis runs commands on one thread, and wide tracing raises redis's CPU by up to \NUM{redisPerfWideCpuEffectMax}\,\% under perf and \NUM{redisEbpfWideCpuEffectMax}\,\% under eBPF (RQ1).
 Untraced redis has a capacity of \NUM{redisPerfCapUntraced} req/s, because it was clean at the top tested rate.
 Traced, its capacity is \NUM{redisPerfCapTraced} req/s under perf and \NUM{redisEbpfCapTraced} req/s under eBPF.
 The loss is therefore \NUM{redisPerfCapLossPct}\,\% under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF; both are lower bounds.
 nginx loses \NUM{nginxPerfCapLossPct}\,\% under both mechanisms: its untraced capacity is \NUM{nginxPerfCapUntraced} req/s and its traced capacity \NUM{nginxPerfCapTraced} req/s.
 eBPF's nginx capacity rests on one failed run, a start-of-window transient, and the eBPF arm was clean again at \NUM{nginxEbpfCapCleanAbove} req/s.
-fio loses nothing measurable: the drive limits both arms at \NUM{fioPerfCapUntraced} IOPS, before tracing matters.
+fio shows no loss at the 2000-IOPS step of the rate grid: the drive limits both arms at \NUM{fioPerfCapUntraced} IOPS, before tracing matters. % lint: ok (design fact: capacity rate grid step)
 
 Events are almost never lost.
-In the main matrices the largest drop rate of any traced run is \NUM{fioEbpfWideDropMaxPct}\,\% (fio, eBPF wide) and \NUM{redisEbpfWideDropMaxPct}\,\% (redis, eBPF wide); every other cell lost nothing.
+In the main matrices only two cells lost events: at most \NUM{fioEbpfWideDropMaxPct}\,\% of them (fio, eBPF wide) and \NUM{redisEbpfWideDropMaxPct}\,\% (redis, eBPF wide).
 In the capacity test only perf on nginx shows a real drop onset, at \NUM{nginxPerfDropOnset} req/s.
-fio under eBPF lost events at \NUM{fioEbpfDropOnset}, but eBPF wide also loses a few events in the main matrix at the lowest fio rate.
+fio under eBPF lost events at \NUM{fioEbpfDropOnset} IOPS, but eBPF wide also loses a few events in the main matrix at the lowest fio rate.
 These are rare kernel submit failures at every rate, not an onset.
 
 \subsection{RQ4: Scope}\label{sec:res-scope}
 For perf, narrow scope is nearly free (Fig.~\ref{fig:narrow}).
 No effect is detected on nginx.
-On redis, perf narrow shows only tiny effects (workload CPU \NUM{redisPerfNarrowCpuEffectMax}\,\% at \NUM{redisPerfNarrowCpuEffectLevels}).
+On redis, perf narrow shows only tiny effects: workload CPU \NUM{redisPerfNarrowCpuEffectMax}\,\% at \NUM{redisPerfNarrowCpuEffectLevels}, and p50 \NUM{redisPerfNarrowPFiftyEffectMin}\,\% and p999 \NUM{redisPerfNarrowPNineNineNineEffectMin}\,\% at \NUM{redisPerfNarrowPNineNineNineEffectLevels}.
 On fio, it raises workload CPU by \NUM{fioPerfNarrowCpuEffectMin} to \NUM{fioPerfNarrowCpuEffectMax}\,\% at \NUM{fioPerfNarrowCpuEffectLevels} and p50 by \NUM{fioPerfNarrowPFiftyEffectMax}\,\%.
 Its tracer CPU rounds to \NUM{nginxPerfNarrowTracerHi} cores on every workload.
 For eBPF, narrow scope saves less.
@@ -140,7 +140,7 @@ These costs cannot be compared across mechanisms, because an event means a diffe
 For perf it is a sample or a system-call record, and for eBPF a record sent to userspace.
 For the collector it is a metric point.
 The cost per 1000 units of rate can be compared: in wide scope perf costs \NUM{nginxPerfWideCrossPerOneZeroZeroZero} cores on nginx against eBPF's \NUM{nginxEbpfWideCrossPerOneZeroZeroZero}, and \NUM{redisPerfWideCrossPerOneZeroZeroZero} against \NUM{redisEbpfWideCrossPerOneZeroZeroZero} on redis.
-perf wide on fio has a negative fixed cost (\NUM{fioPerfWideCrossFixed} cores): its added CPU rises more steeply at the top level than below it, so the fitted line crosses zero below the lowest tested rate, where nothing was measured.
+perf wide on fio has a negative fixed cost (\NUM{fioPerfWideCrossFixed} cores). The fit is against events per second, and perf records fewer events per I/O as the rate rises (\NUM{fioPerfWideEventsPerUnitLo} at the lowest rate, \NUM{fioPerfWideEventsPerUnitHi} at the highest), so added CPU per event grows with the rate (\NUM{fioPerfWideAddedUsPerEventLo} to \NUM{fioPerfWideAddedUsPerEventHi}\,$\mu$s). The straight line therefore meets zero at a positive event rate, below the lowest tested rate, where nothing was measured.
 
 The 5\,\% threshold is passed at the lowest tested rate by perf wide and eBPF wide on every workload, by eBPF narrow on every workload, and by perf narrow on fio only. % lint: ok (design rule: threshold)
 The collector never passes it.
