@@ -33,6 +33,11 @@ Rules for the values (decided with the user, 2026-11-14):
     outside the BH family and never an effect.
   * The Wilcoxon macros say per workload what the result is: nginx and fio are null by construction
     (too few tests at the minimum p for BH to reject), redis is not.
+  * table_setup.tex (Appendix) is a chosen subset of the provenance keys (SETUP_KEYS), read from the
+    same files and with the same parser as analysis/setup_table.py, so it cannot disagree with
+    L_setup.md. Values are printed verbatim, except that a sha256 is cut to its first 12 hex digits
+    (Docker's short image id). A key with more than one value lists every value with its file count;
+    the Files column says how many of the provenance files carry the key.
 """
 import argparse
 import csv
@@ -47,6 +52,7 @@ import capacity_report as cap  # noqa: E402
 import crossover as xo  # noqa: E402
 import nginx_stats as nsx  # noqa: E402
 import outputs as out  # noqa: E402
+import setup_table as sut  # noqa: E402
 import summary_table as st  # noqa: E402
 import wilcoxon_blocks as wb  # noqa: E402
 
@@ -343,7 +349,7 @@ def input_paths():
     extra = [os.path.join(RES, n) for n in ("L_absolute.csv", "redis_L_twoblock_sensitivity.csv", "fio_L_gate_check.csv",
                                                  "redis_L_levels.csv", "L_drift_tries.csv")]
     return {"numbers.tex": tb + capp + xop + wlx + extra, "table_overhead.tex": tb, "table_capacity.tex": capp,
-            "table_crossover.tex": xop, "table_wilcoxon.tex": wlx}
+            "table_crossover.tex": xop, "table_wilcoxon.tex": wlx, "table_setup.tex": list(setup_files())}
 
 
 def with_header(name, body, inputs):
@@ -425,11 +431,93 @@ def table_wilcoxon():
     return "\n".join(lines) + "\n"
 
 
+# (group, what it is, provenance key). Groups are separated by a rule. The full key list is in
+# analysis/results/L_setup.md; keys left out are timestamps, locale, drive temperature paths and
+# limits, the fio file's path and size (given in the Methodology), the kernel command line and
+# redis-cli's version.
+SETUP_KEYS = (
+    ("host", "Operating system", "OS"),
+    ("host", "Kernel", "KERNEL"),
+    ("host", "Processor", "CPU_MODEL"),
+    ("host", "BIOS", "BIOS_VERSION"),
+    ("host", "IRQ time accounting", "KERNEL_CONFIG_IRQ_TIME_ACCOUNTING"),
+    ("tools", "perf", "PERF_VERSION"),
+    ("tools", "BCC", "BCC_VERSION"),
+    ("tools", "OpenTelemetry Collector", "OTELCOL_VERSION"),
+    ("tools", "Docker", "DOCKER_VERSION"),
+    ("tools", "Python (harness)", "PYTHON_VERSION"),
+    ("nginx", "nginx image", "NGINX_IMAGE_ID"),
+    ("nginx", "wrk2 binary", "WRK2_SHA256"),
+    ("nginx", "wrk2 event-loop patch", "WRK2_AE_FIX"),
+    ("fio", "fio", "FIO_VERSION"),
+    ("fio", "Drive", "FIO_DEVICE_MODEL"),
+    ("fio", "Drive firmware", "FIO_DEVICE_FIRMWARE"),
+    ("fio", "I/O scheduler", "FIO_DEVICE_SCHEDULER"),
+    ("fio", "NVMe power-state limit (us)", "NVME_DEFAULT_PS_MAX_LATENCY_US"),
+    ("redis", "redis server", "REDIS_SERVER_VERSION"),
+    ("redis", "redis image", "REDIS_IMAGE_ID"),
+    ("redis", "memtier\\_benchmark", "MEMTIER_VERSION"),
+    ("redis", "Transparent huge pages", "TRANSPARENT_HUGEPAGE"),
+    ("redis", "vm.overcommit\\_memory", "VM_OVERCOMMIT_MEMORY"),
+)
+
+
+def tt_escape(s):
+    """Text for \\texttt{}: escape LaTeX specials, one pass."""
+    rep = {"\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "#": r"\#", "$": r"\$", "%": r"\%",
+           "&": r"\&", "_": r"\_", "^": r"\^{}", "~": r"\~{}"}
+    return "".join(rep.get(c, c) for c in s)
+
+
+def short_sha(v):
+    """'sha256:<64 hex>' or '<64 hex>  <path>' -> the first 12 hex digits; anything else unchanged."""
+    m = re.match(r"^(?:sha256:)?([0-9a-f]{64})(?:\s|$)", v)
+    return m.group(1)[:12] if m else v
+
+
+@functools.lru_cache(maxsize=None)
+def setup_files():
+    return tuple(sut.files())
+
+
+def table_setup_rows(envs):
+    """LaTeX rows for SETUP_KEYS over parsed provenance files (pure, testable)."""
+    n, d = len(envs), sut.distinct(envs)
+    rows, group = [], None
+    for g, what, key in SETUP_KEYS:
+        if group is not None and g != group:
+            rows.append(r"\midrule")
+        group = g
+        vals = d.get(key, {})
+        if not vals:
+            text, present = "not recorded", 0
+        else:
+            present = sum(vals.values())
+            items = sorted(vals.items())
+            text = "; ".join(r"\texttt{" + tt_escape(short_sha(v)) + "}" + (f" ({c})" if len(items) > 1 else "")
+                             for v, c in items)
+        rows.append(f"{what} & \\texttt{{{tt_escape(key)}}} & {text} & {present} of {n} " + r"\\")
+    return rows
+
+
+def table_setup():
+    envs = []
+    for p in setup_files():
+        with open(p, encoding="utf-8") as f:
+            envs.append(sut.parse_env(f.read()))
+    # ragged right, so a long version string wraps without stretched spaces (array package, via siunitx)
+    lines = [r"\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{0.36\textwidth}r@{}}", r"\toprule",
+             r"What & Provenance key & Value & Files \\", r"\midrule"]
+    lines += table_setup_rows(envs)
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
 def outputs():
     inputs = input_paths()
     bodies = {"numbers.tex": numbers_tex(), "table_overhead.tex": table_overhead(),
               "table_capacity.tex": table_capacity(), "table_crossover.tex": table_crossover(),
-              "table_wilcoxon.tex": table_wilcoxon()}
+              "table_wilcoxon.tex": table_wilcoxon(), "table_setup.tex": table_setup()}
     return {name: with_header(name, body, inputs) for name, body in bodies.items()}
 
 

@@ -90,6 +90,27 @@ class T(unittest.TestCase):
         # events per I/O fall with the rate for fio perf wide (the reason its fixed cost is negative)
         self.assertEqual((v["fioPerfWideEventsPerUnitLo"], v["fioPerfWideEventsPerUnitHi"]), ("6.95", "4.20"))
 
+    def test_setup_table_rows(self):
+        self.assertEqual(p.short_sha("sha256:" + "ab" * 32), "ab" * 6)
+        self.assertEqual(p.short_sha("cd" * 32 + "  /usr/local/bin/wrk2"), "cd" * 6)
+        self.assertEqual(p.short_sha("7.0.0-43-generic"), "7.0.0-43-generic")
+        self.assertEqual(p.tt_escape("# A_B 50%"), r"\# A\_B 50\%")
+        envs = [{"OS": "U", "KERNEL": "k1"}, {"OS": "U", "KERNEL": "k2", "FIO_VERSION": "fio-3.41"}]
+        rows = p.table_setup_rows(envs)
+        os_row = next(r for r in rows if r.startswith("Operating system"))
+        self.assertEqual(os_row, r"Operating system & \texttt{OS} & \texttt{U} & 2 of 2 \\")
+        k_row = next(r for r in rows if r.startswith("Kernel"))
+        self.assertIn(r"\texttt{k1} (1); \texttt{k2} (1)", k_row)  # a varying key lists every value
+        self.assertIn(r"fio-3.41} & 1 of 2", next(r for r in rows if r.startswith("fio &")))
+        self.assertIn("not recorded & 0 of 2", next(r for r in rows if r.startswith("BIOS")))
+        self.assertEqual(sum(r == r"\midrule" for r in rows), 4)  # five groups
+
+    def test_setup_table_real_values(self):
+        t = p.table_setup()
+        self.assertIn(r"Kernel & \texttt{KERNEL} & \texttt{7.0.0-43-generic} & 23 of 23 \\", t)
+        self.assertIn(r"\texttt{f6daac2445b0} & 23 of 23", t)  # nginx image id, cut to 12 digits
+        self.assertNotIn("(1)", t)  # no key varies among the files that carry it (L_setup.md)
+
     def test_headers_and_check_ignores_only_commit_line(self):
         outs = p.outputs()
         for name, text in outs.items():
