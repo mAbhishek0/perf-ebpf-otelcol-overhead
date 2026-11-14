@@ -51,8 +51,7 @@ Table~\ref{tab:mechanisms} lists what each mechanism traces.
 \emph{Narrow} scope traces only the workload's processes (for fio, its disk).
 For perf and eBPF, \emph{wide} scope traces everything on the four workload CPUs.
 For the collector, wide scope is host-wide: its host-metrics scrapers read counters for the whole machine.
-A kprobe is a probe on a kernel function, a tracepoint is a fixed probe point built into the kernel, and a uprobe is a probe on a function in a user program.
-eBPF records reach the userspace tracer through a perf buffer, a per-CPU ring buffer shared with the kernel.
+Section~\ref{sec:background} explains the probe types (kprobe, tracepoint, uprobe) and the buffers each mechanism uses.
 
 \begin{table*}[t]
 \centering
@@ -79,8 +78,7 @@ Collector & the workload's own receiver, every 15\,s & the workload's receiver a
 \end{table*}
 
 The kernel's maximum perf sample rate is pinned, so the kernel cannot lower it during a run.
-The collector is the OpenTelemetry Collector in scraper mode.
-Its work depends on the scrape interval and the number of scrapers, not on the request rate, so we call it \emph{rate-invariant}.
+The collector is the OpenTelemetry Collector in scraper mode, which is rate-invariant (Section~\ref{sec:bg-collector}).
 
 \subsection{Run Protocol}\label{sec:method-protocol}
 % Sources: common/config.env (RAMP_S, STEADY_S, WARMUP_REPS, MEASURED_REPS, MAX_TRIES,

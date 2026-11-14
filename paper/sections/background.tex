@@ -1,2 +1,82 @@
 \section{Background}\label{sec:background}
-% perf, eBPF, OpenTelemetry Collector; what overhead means here.
+% Sources: common/mech/{perf,ebpf,collector}.sh headers, common/mech/bcc_tracer.py,
+% <pair>/ebpf/scripts/*_probes.c, <pair>/{perf,ebpf,collector}/docs/README.md,
+% the perf and BCC documentation and the Collector documentation (references.bib),
+% gebai2018survey Table 3 (p. 26:19). Notes per source: paper/notes/related-work.md.
+
+An observability \emph{mechanism} collects data about a running program.
+It costs CPU time, and where that time is spent matters.
+Time on the program's own CPUs competes with it; time in a separate process on other CPUs mostly does not.
+We therefore measure \emph{workload CPU}, the CPU time of the traced program, and \emph{tracer CPU}, the CPU time of the mechanism's own processes (Section~\ref{sec:method-metrics}).
+This section explains where each mechanism pays.
+
+\subsection{perf}\label{sec:bg-perf}
+perf is the profiler that ships with the Linux kernel.
+In \emph{sampling}, the kernel interrupts a CPU at a set frequency and records a sample: which code was running, with its call stack~\cite{perfrecordman}.
+In \emph{tracepoint recording}, perf records an event each time the kernel passes a \emph{tracepoint}, a fixed probe point built into the kernel's code.
+Our wide scope uses this to record every system call, through \texttt{perf trace}.
+
+The kernel writes each record into a \emph{ring buffer}, a fixed-size circular buffer, one per CPU.
+The buffer is mapped into the memory of the user-space perf process, which copies the records to a file~\cite{perfeventopenman}.
+Taking a sample or a tracepoint record runs on the traced CPU, in the middle of whatever task was running there.
+Reading and saving the records runs in the perf process, which we place on separate tracer CPUs.
+If the reader falls behind, the buffer fills and the kernel drops new records.
+It then writes a \emph{lost} record that says how many were dropped~\cite{perfeventopenman}.
+perf can also filter when it attaches, to some processes or some CPUs; events outside the filter are not recorded at all~\cite{perfrecordman}.
+
+\subsection{eBPF and BCC}\label{sec:bg-ebpf}
+eBPF lets a user load a small program into the kernel and run it when an event fires.
+The kernel checks each program before it loads it.
+eBPF grew out of the BSD Packet Filter, which filtered packets inside the kernel so that unwanted ones were never copied to user space~\cite{mccanne1993bpf}.
+
+An eBPF program attaches to a \emph{probe}, of three kinds here~\cite{bccrefguide}.
+A \emph{kprobe} is a probe on almost any kernel function, added while the kernel runs.
+A \emph{tracepoint} is the fixed kernel probe point described above.
+A \emph{uprobe} is a probe on a function in a user program.
+We use BCC, a toolkit that compiles the eBPF code and gives it a Python front end~\cite{bccrefguide}.
+
+The eBPF program runs at the moment the probe fires, on the CPU where it fires, as part of the task that hit it.
+Its CPU time is therefore charged to that task, which on the workload's CPUs is mostly the workload.
+So much of eBPF's cost appears in workload CPU, not in tracer CPU; we do not break out its in-kernel time (Section~\ref{sec:method-metrics}).
+
+An eBPF program can filter in the kernel: it checks the process or CPU and returns at once if the event is not wanted.
+But the probe has still fired, so even a discarded event costs something, unlike an event outside perf's attach-time filter.
+The program can also store results in \emph{maps}, kernel data stores such as hash tables and arrays that user space can read~\cite{bccrefguide}.
+A map can count events without sending each one out; our wide scope counts every system call this way.
+Events that must leave the kernel go through a \emph{perf buffer}, a per-CPU ring buffer of the same kind perf uses~\cite{bccrefguide}.
+A Python poller reads it on the tracer CPUs.
+If the poller is too slow, records are lost and BCC reports how many~\cite{bccrefguide}.
+
+eBPF is often called cheap because one event costs little.
+In a microbenchmark of a single kernel tracepoint, Gebai and Dagenais measured an average of 140\,ns for the tracer they label eBPF and 121\,ns for perf, against 17\,ns with no tracer~\cite[Table~3]{gebai2018survey}. % lint: ok (cited literature value, not our result)
+Those numbers come from a 2018 test machine and kernel, and from one tracepoint in isolation.
+But a workload pays the cost per event times the number of events per second.
+A busy server makes many system calls per request, so wide tracing fires very often, and the cost lands on the workload's own CPUs.
+Cheap per event does not mean cheap per workload.
+
+\subsection{OpenTelemetry Collector}\label{sec:bg-collector}
+The OpenTelemetry Collector is a separate program that receives telemetry, processes it and exports it~\cite{otelcolarch}.
+Data flows through a \emph{pipeline}: \emph{receivers} take data in, processors change it, and exporters send it out~\cite{otelcolarch}.
+A receiver either listens for data that programs push to it, or actively fetches data, as a \emph{scraper}~\cite{otelcolarch}.
+We run it as a sidecar, a process beside the workload, in scraper mode only.
+Its receivers read the workload's own status counters, and its host-metrics scrapers read counters for the machine; each event is a metric point.
+A scraper does the same work on each visit, whatever the request rate.
+Its cost depends on the scrape interval and the number of scrapers, so we call it \emph{rate-invariant}, unlike perf and eBPF.
+The Collector also has a push mode, in which programs send it a record per request, such as a trace span, over OTLP, the OpenTelemetry protocol.
+That cost would grow with the rate.
+Push-based tracing in the application has been studied separately, for example by N\~{o}u et al.~\cite{nou2025tracing}.
+We do not measure OTLP mode; this is a limitation of the study (Section~\ref{sec:threats}).
+
+\subsection{Scope}\label{sec:bg-scope}
+Each mechanism runs in two \emph{scopes}, listed in Table~\ref{tab:mechanisms}.
+\emph{Narrow} scope traces only the workload.
+perf follows the workload's processes; eBPF probes points that the workload's requests pass through and filters by process or, for fio, by disk; the Collector reads only the workload's receiver (for fio, the disk scraper), every 15\,s.
+\emph{Wide} scope traces more than the workload.
+For perf and eBPF, it covers everything on the four workload CPUs.
+perf samples there and records every system call; eBPF records every system call there.
+For the Collector, wide scope is host-wide: its scrapers read counters for the whole machine every second.
+
+So a scope is not the same event set for each mechanism.
+perf's wide scope also takes samples, which eBPF's does not, and the Collector's reaches past the workload CPUs.
+What a scope fixes is the question: narrow asks about one service, wide about everything around it.
+Within a scope, each mechanism is set up to answer the same question, so we compare mechanisms within a scope and never across scopes.

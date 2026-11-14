@@ -4,15 +4,49 @@ Written 2026-11-14 (paper Task 7). These notes back the entries in `paper/refere
 
 ## How to read these notes
 
-- **Verified** means the DOI resolved (Crossref API and doi.org BibTeX service) to the exact paper, and title, authors, venue, year and pages were compared with the entry. All 15 entries are verified.
+- **Verified** means the DOI resolved (Crossref API and doi.org BibTeX service) to the exact paper, and title, authors, venue, year and pages were compared with the entry. All 15 entries of task 7 are verified; the 5 added in task 9 (Cluster A) have no DOI and are verified against their official sources, as written in each note.
 - **Read** says how much of the paper was actually read:
   - "full PDF": read from the PDF itself.
   - "full text, author-hosted preprint": the author's own PDF, which is not the published version.
   - "abstract only": only the abstract was read. The publisher site (ACM DL) answered HTTP 403 to a script, and the abstract text was taken from the Semantic Scholar record for the same DOI. Writers must not cite a number, table or figure from these papers until the full paper is read.
   - "not read": only the DOI record was checked.
 - Page numbers are those printed in the published volume, taken from the PDF (not from the markdown conversions in the outer repo).
-- Clusters follow the paper plan: A eBPF fundamentals, B eBPF overhead studies, C perf/ftrace and tracer comparisons, D collector and agent overhead, E measurement methodology and statistics. Cluster A has no entry yet: no verified paper was found for it in this task.
+- Clusters follow the paper plan: A eBPF fundamentals, B eBPF overhead studies, C perf/ftrace and tracer comparisons, D collector and agent overhead, E measurement methodology and statistics. Cluster A had no entry after task 7; task 9 added one paper and four documentation entries (below).
 - "Claim we cite: TBD after full read" means no claim may be written yet.
+
+## Cluster A: eBPF fundamentals and mechanism documentation
+
+Added 2026-11-14 (paper task 9, Background). None of these has a DOI. Each was fetched from its official source on 2026-11-14; the read level says how much was read.
+
+## mccanne1993bpf
+- Verified: against the scan of the proceedings pages hosted by USENIX (`usenix.org/legacy/publications/library/proceedings/sd93/mccanne.pdf`, 12 pages). Page 259 shows the title, both authors (Lawrence Berkeley Laboratory) and the footer "1993 Winter USENIX - January 25-29, 1993 - San Diego, CA". The scan runs from printed page 259 to 270; page 270 is blank. A web search found 259-270 in one listing and 259-269 in many citations; the entry uses the printed range of the scan. DBLP was not reachable (bot challenge).
+- Read: abstract and introduction (p. 259) only.
+- Claim we cite: BPF is a kernel agent (the "packet filter") that discards unwanted packets as early as possible, so that they are not copied across the kernel/user-space boundary (abstract, p. 259). Used only for the origin of eBPF's in-kernel filtering idea.
+- Cluster: A.
+
+## bccrefguide
+- Verified: fetched from `raw.githubusercontent.com/iovisor/bcc/master/docs/reference_guide.md` (the official BCC repository); cited by its GitHub URL with the access date. No version or date is printed in the file.
+- Read: the sections used: "Events & Arguments" 1 (kprobes: "dynamic tracing of a kernel function call"), 3 (tracepoints), 4 (uprobes); "Maps" ("Maps are BPF data stores"), BPF_HASH; "Output" 2 (BPF_PERF_OUTPUT: "pushing out custom event data to user space via a perf ring buffer"); and the Python `open_perf_buffer()` entry ("If the callback is not processing data fast enough, some submitted data may be lost. lost_cb will be called to log / monitor the lost count").
+- Claim we cite: those definitions, in Background.
+- Cluster: A.
+
+## perfrecordman
+- Verified: man7.org rendering of perf-record(1), footer "perf 2026-01-13".
+- Read: options -F/--freq ("Profile at this frequency"; throttles down to `kernel.perf_event_max_sample_rate`), -g (call graphs), -p/--pid ("Record events on existing process ID"), -C/--cpu ("Collect samples only on the list of CPUs provided"), -m/--mmap-pages.
+- Claim we cite: sampling at a set frequency with call stacks; attach-time filtering by process or CPU.
+- Cluster: C (documentation).
+
+## perfeventopenman
+- Verified: man7.org rendering of perf_event_open(2), "Linux man-pages 6.19, 2026-05-04".
+- Read: "MMAP layout" (sampled events are logged into a ring buffer created and accessed through mmap(2)) and PERF_RECORD_LOST ("This record indicates when events are lost"; field `lost` is the number of events lost).
+- Claim we cite: the per-CPU ring buffer mapped into the reader's memory, and the lost record.
+- Cluster: C (documentation).
+
+## otelcolarch
+- Verified: opentelemetry.io "Architecture" page of the Collector documentation, "Last modified March 14, 2026" (commit 714d6cc9c).
+- Read: the whole page.
+- Claim we cite: the Collector receives, processes and exports telemetry; a pipeline runs receivers, processors and exporters; "Receivers typically listen on a network port and receive telemetry data. They can also actively obtain data, like scrapers."
+- Cluster: D (documentation).
 
 ## Cluster C: perf, ftrace and tracer comparisons
 
@@ -156,5 +190,5 @@ None. Every key in the brief resolved. The one key without a DOI in the brief, `
 ## Concerns for the writing tasks
 
 - Five entries are abstract-only and six are not read. Related-work text may describe them only at the level written above.
-- Cluster A (eBPF fundamentals) has no entry. If the paper needs one (for example the eBPF verifier or the BCC project), it must be found and verified first.
+- Cluster A (eBPF fundamentals) had no entry after task 7. Task 9 added McCanne and Jacobson (1993) and documentation entries for BCC, perf and the Collector.
 - The Rezvani numbers come from a preprint that says the measurement will be added later.
