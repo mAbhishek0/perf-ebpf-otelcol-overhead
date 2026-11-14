@@ -112,7 +112,7 @@ These are rare kernel submit failures at every rate, not an onset.
 \subsection{RQ4: Scope}\label{sec:res-scope}
 For perf, narrow scope is nearly free (Fig.~\ref{fig:narrow}).
 No effect is detected on nginx.
-On redis, perf narrow shows only tiny effects: workload CPU \NUM{redisPerfNarrowCpuEffectMax}\,\% at \NUM{redisPerfNarrowCpuEffectLevels}, and p50 \NUM{redisPerfNarrowPFiftyEffectMin}\,\% and p999 \NUM{redisPerfNarrowPNineNineNineEffectMin}\,\% at \NUM{redisPerfNarrowPNineNineNineEffectLevels}.
+On redis, perf narrow shows only tiny effects: workload CPU \NUM{redisPerfNarrowCpuEffectMax}\,\% at \NUM{redisPerfNarrowCpuEffectLevels}, p50 \NUM{redisPerfNarrowPFiftyEffectMin}\,\% at \NUM{redisPerfNarrowPFiftyEffectLevels}, and p999 \NUM{redisPerfNarrowPNineNineNineEffectMin}\,\% at \NUM{redisPerfNarrowPNineNineNineEffectLevels}.
 On fio, it raises workload CPU by \NUM{fioPerfNarrowCpuEffectMin} to \NUM{fioPerfNarrowCpuEffectMax}\,\% at \NUM{fioPerfNarrowCpuEffectLevels} and p50 by \NUM{fioPerfNarrowPFiftyEffectMax}\,\%.
 Its tracer CPU rounds to \NUM{nginxPerfNarrowTracerHi} cores on every workload.
 For eBPF, narrow scope saves less.

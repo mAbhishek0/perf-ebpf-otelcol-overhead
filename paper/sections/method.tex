@@ -21,7 +21,7 @@ It also sets the \texttt{performance} frequency governor, runs the fans at full 
 The workload runs on CPUs 0, 2, 4 and 6, the whole first L3 cache group.
 The tracer runs on CPUs 8 and 10.
 The load generator runs on CPUs 12 and 14, which also hold the operating system's services and interrupts.
-The generator has its own cores because sharing cores with the tracer adds contention to the traced arm only, and its effect on latency depends on the mechanism, so its sign cannot be known in advance (Section~\ref{sec:disc-lessons}).
+The generator has its own cores because sharing cores with the tracer adds contention to the traced arm only, and how it moves latency depends on the mechanism, so its sign cannot be known in advance (Section~\ref{sec:disc-lessons}).
 An earlier nginx-only pilot on another machine showed biases in both directions; those data are not part of this artifact, and we draw no quantitative claim from them.
 
 \subsection{Workloads and Rate Levels}\label{sec:method-workloads}

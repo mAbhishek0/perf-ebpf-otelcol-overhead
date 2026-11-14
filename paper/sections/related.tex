@@ -35,7 +35,6 @@ Domaschka et al.\ compared eBPF-based tracing of PostgreSQL and MySQL with the d
 Rezvani et al.\ used eBPF system-call tracing to estimate request-level metrics of latency-sensitive services~\cite{rezvani2024ispass}.
 They describe its overhead as low, but the preprint we read does not yet show that measurement, so we do not quote it.
 In these papers, eBPF is either the only mechanism or is compared with other tracers, without varying the load on a service.
-Of the papers we found, none measures perf, eBPF and a collector side by side on several services at several rates.
 
 \emph{perf, ftrace and tracer comparisons.}
 Gebai and Dagenais surveyed kernel and user-space tracers and measured the cost of one tracepoint hit for LTTng, ftrace, perf, eBPF, SystemTap and others~\cite{gebai2018survey}.

@@ -35,7 +35,7 @@ The cause is not known; the runs stay in the data.
 
 \emph{Unexplained effects.}
 The collector's nginx wide p99 effect at \NUM{nginxCollectorWidePNinetyNineEffectLevels}, seen in both blocks, has no explanation.
-Nor do its small negative effects on redis CPU and p50; they are not an order effect.
+Nor do its small negative effects on redis CPU and p50; they do not come from the run order.
 One untested idea is that the collector's scrapes keep the processor out of its deepest idle states, so redis wakes faster.
 
 \emph{Coordinated omission.}
@@ -65,8 +65,8 @@ Drop rates hold for our buffers: 512 pages per CPU for perf and eBPF, and a 512-
 
 \emph{eBPF's added CPU} is a lower bound (Section~\ref{sec:method-metrics}): probe time on CPUs outside the workload's, and fio completions that interrupt the idle task, fall in neither column.
 Its in-kernel time is also not separated from workload CPU.
-We left the kernel's BPF run-time statistics off, because they add cost to every program run, and only traced runs have programs, so they would inflate the effect themselves.
-perf opens its wide events on the workload CPUs only, so none of its sampling falls on the generator's CPUs.
+We left the kernel's BPF run-time statistics off, because they add cost to every program run, and only traced runs have programs, so they would add cost to the traced runs alone.
+By contrast, perf opens its wide events on the workload CPUs only, so none of its sampling falls on the generator's CPUs.
 
 \emph{Throughput} is a manipulation check, because an open-loop generator below saturation gets the rate it asks for.
 Only the capacity test measures throughput loss, for perf and eBPF in wide scope, and its capacities are bounded by its rate grid.

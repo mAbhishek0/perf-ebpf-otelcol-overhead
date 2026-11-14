@@ -76,6 +76,7 @@ Run these from the repository root, in WSL or Linux, with Python 3.14.4 (standar
 Each script writes a header with the harness commit, the Python version and the sha256 of every input.
 With \texttt{-{}-check}, it recomputes its outputs and fails if they differ from the committed ones.
 Only the harness-commit line is ignored, so the check also fails under another Python version.
+Each checksum is taken after converting Windows line endings to Unix ones, so it does not depend on how the files were checked out.
 \begin{scriptsize}
 \begin{verbatim}
 python3 -I analysis/nginx_stats.py --check
