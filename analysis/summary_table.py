@@ -28,7 +28,8 @@ committed scripts already produced, so the paper has one table per question:
 
   Table 2, capacity and drop onset (wide scope, perf and eBPF).
     Source: <wl>/<mech>/capacity/<stem>_<mech>.csv, analysed by the functions
-    of analysis/capacity_report.py itself (analyse, loss_text), so the numbers
+    of analysis/capacity_report.py itself (analyse, interval_text, loss_text,
+    plateau_text), so the numbers
     cannot drift from the per-workload capacity reports. One presentation rule
     is added here: when the drop onset equals the lowest tested rate, the onset
     is only known to be at or below that rate, and the table says so (the
@@ -71,7 +72,7 @@ def sha256(path):
 
 def git_head():
     try:
-        return subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True,
+        return subprocess.run(["git", "-C", ROOT, "rev-parse", "--short=8", "HEAD"], capture_output=True,
                               text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
@@ -139,11 +140,9 @@ def onset_text(res, unit):
     return str(onset)
 
 
-def cap_text(c):
-    value, top_reached, _ = c
-    if value is None:
-        return "none"
-    return f">= {value}" if top_reached else str(value)
+def cap_text(res, arm):
+    """Capacity interval of arm "a" (untraced) or "b" (traced); capacity_report.interval_text."""
+    return cap.interval_text(res["cap_" + arm][0], res["fail_" + arm])
 
 
 def table1(inputs):
@@ -183,12 +182,14 @@ def table1(inputs):
 
 def table2(inputs):
     out = ["", "## Table 2. Capacity and drop onset (wide scope)", "",
-           "Capacity: the highest tested rate at which every run is clean (bracket ok, 0 errors, "
-           "throughput ≥ 99 % of target, p99 < 10 × the untraced p99 at the lowest rate). "
-           "\">=\" means clean at the top tested rate, so the true value may be higher.",
+           "Clean: bracket ok, 0 errors, throughput ≥ 99 % of target, p99 < 10 × the untraced p99 at "
+           "the lowest rate. The grid only brackets each capacity C: highest clean rate <= C < first "
+           "failing rate (\">=\": clean at every tested rate, open above). Throughput loss is a lower "
+           "bound: (untraced capacity − first failing traced rate) ÷ untraced capacity. The plateau is "
+           "descriptive: the throughput the traced runs served at rates above their capacity.",
            "",
-           "| workload | mechanism | tested rates | untraced capacity | traced capacity | throughput loss | drop onset |",
-           "|---|---|---|---|---|---|---|"]
+           "| workload | mechanism | tested rates | untraced capacity | traced capacity | throughput loss | traced plateau | drop onset |",
+           "|---|---|---|---|---|---|---|---|"]
     for wl in WORKLOADS:
         cap.WL, cap.UNIT = wl, cap.WORKLOADS[wl][2]
         for mech in cap.MECHS:
@@ -197,9 +198,9 @@ def table2(inputs):
             res = cap.analyse(cap.load(p))["wide"]
             rates = [r["rate"] for r in res["rates"]]
             out.append(f"| {wl} | {MECH_NAME[mech]} | {', '.join(map(str, rates))} {cap.UNIT} "
-                       f"| {cap_text(res['cap_a'])} | {cap_text(res['cap_b'])} "
-                       f"| {cap.loss_text(res, rates[-1])} | {onset_text(res, cap.UNIT)} |")
-        out.append(f"| {wl} | collector | not run | | | | scraper cost is rate-invariant by design |")
+                       f"| {cap_text(res, 'a')} | {cap_text(res, 'b')} "
+                       f"| {cap.loss_text(res, rates[-1])} | {cap.plateau_text(res)} | {onset_text(res, cap.UNIT)} |")
+        out.append(f"| {wl} | collector | not run | | | | | scraper cost is rate-invariant by design |")
     return out
 
 
@@ -215,7 +216,7 @@ NOTES = """
 - The collector is the scraper arm: its cost follows the scrape interval and the number of receivers, not the event rate, so it gives no rate response and has no capacity test.
 - Tracer CPU counts the tracer's own process only. eBPF's in-kernel probe time runs in the context of the task that hits the probe, so it is counted in that task's CPU (the workload's, when the workload hits it), not here.
 - A count such as "(4/4; 1 negative)" means the effects point both ways across levels (redis eBPF narrow p999: up at the three lower levels, down at the top one).
-- nginx perf wide, eBPF wide and both redis wide traced arms: capacity loss is a lower bound, because the untraced arm was clean at the top tested rate.
+- Capacity loss (redefined 2026-11-14, final review; README timeline 90): the lower bound uses the first failing traced rate, not the highest clean one, because the grid only brackets the traced capacity. nginx perf and eBPF wide and both redis wide traced arms: the untraced arm was clean at the top tested rate, so the true loss may be larger still. fio: the bound is not above zero, so no loss is detectable at the 2000-IOPS grid step; that is not a zero loss.
 - fio eBPF: the drop onset is the lowest tested rate, and eBPF wide also loses a few events in the main matrix at 4500 IOPS (Table 1), so these are rare kernel submit failures at every rate, not an onset (README timeline 71).
 """
 
@@ -225,7 +226,7 @@ def render():
     body = table1(inputs) + table2(inputs)
     head = ["# Platform L: summary of results across workloads", "",
             "Generated by `analysis/summary_table.py`; do not edit by hand. Sources and rules are in that file's header.", "",
-            f"- harness commit: `{git_head()}`", f"- python: {platform.python_version()}"]
+            f"- harness commit: {git_head()}", f"- python: {platform.python_version()}"]
     head += [f"- input `{rel(p)}` sha256 `{sha256(p)}`" for p in inputs]
     return "\n".join(head + [""] + body) + "\n" + NOTES
 

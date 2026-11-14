@@ -38,11 +38,28 @@ pilot.sh, so pilot and capacity verdicts mean the same thing):
   Capacity        per arm, the highest tested rate at which the arm is clean
                   and was clean at every lower tested rate. A clean rate above
                   a failure is listed, not counted.
-  Throughput loss untraced capacity - traced capacity, in req/s and in % of
-                  the untraced capacity. Resolution is the rate grid. If an
-                  arm is clean at the top tested rate, its true capacity is
-                  only known to be >= that rate, and the loss is reported as
-                  a bound, never as an exact value or as zero.
+  Capacity interval (redefined 2026-11-14, final review; the rows, the
+                  criteria and the clean verdicts are unchanged). The rate grid
+                  only brackets the true capacity C of an arm: highest clean
+                  rate <= C < first failing rate. If the arm never failed, the
+                  interval is open above (C >= the top tested rate).
+  Throughput loss lower bound (same date). The true loss is
+                  (U - T) / U, with U the untraced and T the traced capacity.
+                  U >= the untraced capacity value, and T < the first failing
+                  traced rate F. So the loss is at least
+                      (untraced capacity - F) / untraced capacity.
+                  This replaces the earlier "untraced capacity - traced
+                  capacity", which used the traced arm's highest clean rate,
+                  itself only a lower end of T, so that value was not a lower
+                  bound on the loss (README timeline 90). If the bound is not
+                  above zero, no loss is detectable at the grid step F minus
+                  the traced capacity; that is reported, never "no loss". If
+                  the traced arm never failed, a loss is not detectable up to
+                  the top tested rate.
+  Plateau         descriptive only, not a capacity and not tested: the lowest
+                  and highest throughput that any traced run served at the
+                  rates above the traced capacity (the most it served once it
+                  could no longer keep up).
   Drop onset      the lowest tested rate at which any traced run has
                   mech_lost > 0. "none up to <top>" if no run lost anything.
   Generator       median loadgen CPU as % of the generator cpuset
@@ -106,7 +123,7 @@ def sha256(path):
 
 def git_head():
     try:
-        return subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True,
+        return subprocess.run(["git", "-C", ROOT, "rev-parse", "--short=8", "HEAD"], capture_output=True,
                               text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
@@ -161,8 +178,13 @@ def analyse(rows):
                 "lost_max": max((int(r["mech_lost"]) for r in b), default=0),
                 "drop_med": statistics.median(float(r["mech_drop_rate"]) for r in b) if b else None,
             })
+        cap_b = capacity(per_rate, "clean_b")
+        above = [float(r["throughput"]) for r in rows if r["scope"] == scope and r["traced"] == "1"
+                 and (cap_b[0] is None or int(r["rate_target"]) > cap_b[0])]
         out[scope] = {"ref_p99": ref_p99, "rates": per_rate,
-                      "cap_a": capacity(per_rate, "clean_a"), "cap_b": capacity(per_rate, "clean_b"),
+                      "cap_a": capacity(per_rate, "clean_a"), "cap_b": cap_b,
+                      "fail_a": first_fail(per_rate, "clean_a"), "fail_b": first_fail(per_rate, "clean_b"),
+                      "plateau_b": (min(above), max(above)) if above and not cap_b[1] else None,
                       "onset": next((p["rate"] for p in per_rate if p["lost_max"] > 0), None)}
     return out
 
@@ -180,19 +202,51 @@ def capacity(per_rate, key):
     return cap, (not failed and bool(per_rate)), stray
 
 
+def first_fail(per_rate, key):
+    """The lowest tested rate at which the arm is not clean (the upper end of its capacity
+    interval), or None if it is clean at every tested rate."""
+    return next((p["rate"] for p in per_rate if not p[key]), None)
+
+
+def interval_text(cap, fail):
+    """An arm's capacity interval: highest clean rate <= C < first failing rate."""
+    if fail is None:
+        return f">= {cap} (clean at every tested rate)"
+    if cap is None:
+        return f"< {fail} (not clean at the lowest tested rate)"
+    return f"{cap} <= C < {fail}"
+
+
+def loss_bound(res):
+    """-> (lower bound on the loss in rate units, the same in % of the untraced capacity,
+    grid step at the traced failure), or (None, None, None) when undefined (no untraced
+    capacity, or a traced arm that never failed). See the module docstring."""
+    ca, cb, fb = res["cap_a"][0], res["cap_b"][0], res["fail_b"]
+    if ca is None or fb is None:
+        return None, None, None
+    return ca - fb, 100 * (ca - fb) / ca, (fb - cb if cb is not None else None)
+
+
 def loss_text(res, top):
-    (ca, top_a, _), (cb, top_b, _) = res["cap_a"], res["cap_b"]
+    ca, fb = res["cap_a"][0], res["fail_b"]
     if ca is None:
         return "undefined: untraced not clean even at the lowest tested rate"
-    if cb is None:
-        return f"traced not clean at any tested rate; loss > {ca - res['rates'][0]['rate']} {UNIT}"
-    if top_b:
+    if fb is None:
         return f"not detectable up to {top} {UNIT} (traced clean at every tested rate; bound, not zero)"
-    d = ca - cb
-    pct = 100 * d / ca
-    if top_a:
-        return f">= {d} {UNIT} (>= {pct:.1f} % of {ca}); untraced ceiling not reached"
-    return f"{d} {UNIT} ({pct:.1f} % of untraced capacity {ca}); resolution = rate grid"
+    d, pct, step = loss_bound(res)
+    if d < 0:
+        return f"no loss detectable at the {step}-{UNIT} grid step (not shown to be zero)"
+    if d == 0:
+        return (f"> 0 {UNIT} (traced first failed at {fb}, where untraced was clean); "
+                "size not resolved by the rate grid")
+    return f">= {d} {UNIT} (>= {pct:.1f} % of untraced capacity {ca}); lower bound, traced first failed at {fb}"
+
+
+def plateau_text(res):
+    if res["plateau_b"] is None:
+        return "NA (traced clean at every tested rate)"
+    lo, hi = res["plateau_b"]
+    return f"{lo:.0f} to {hi:.0f} {UNIT} (descriptive)"
 
 
 def fmt(x, nd=2):
@@ -203,7 +257,7 @@ def render(results, inputs):
     lines = [f"# {WL} capacity and drop onset, Platform L", "",
              "Generated by `analysis/capacity_report.py`; do not edit by hand. "
              "Criteria and definitions are in that file's header.", "",
-             f"- harness commit: `{git_head()}`",
+             f"- harness commit: {git_head()}",
              f"- python: {platform.python_version()}"]
     for mech, path in inputs:
         lines.append(f"- input `{os.path.relpath(path, ROOT).replace(os.sep, '/')}` sha256 `{sha256(path)}`")
@@ -223,13 +277,14 @@ def render(results, inputs):
                              f"| {'yes' if p['clean_b'] else 'no'} | {fmt(p['p99_a'], 3)} | {fmt(p['p99_b'], 3)} "
                              f"| {fmt(p['gen_a'], 1)} | {fmt(p['gen_b'], 1)} | {p['lost_max']} "
                              f"| {fmt(p['drop_med'], 6)} |")
-            for arm, key in (("untraced", "cap_a"), ("traced", "cap_b")):
-                cap, top_reached, stray = res[key]
-                s = "none" if cap is None else (f">= {cap} (clean at every tested rate)" if top_reached else str(cap))
+            for arm, key in (("untraced", "a"), ("traced", "b")):
+                cap, _, stray = res["cap_" + key]
+                s = interval_text(cap, res["fail_" + key])
                 if stray:
                     s += f"; clean again above a failure at {', '.join(map(str, stray))} (not counted)"
                 lines.append(f"- {arm} capacity ({UNIT}): {s}")
             lines.append(f"- throughput loss: {loss_text(res, top)}")
+            lines.append(f"- traced throughput served above capacity (plateau): {plateau_text(res)}")
             lines.append(f"- drop onset: {res['onset'] if res['onset'] is not None else f'none up to {top}'} {UNIT}")
     return "\n".join(lines) + "\n"
 

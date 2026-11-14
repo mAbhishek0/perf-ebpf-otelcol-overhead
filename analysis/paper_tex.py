@@ -13,12 +13,16 @@ Every generated file starts with provenance comment lines (harness commit, Pytho
 each input), made by analysis/outputs.py. --check ignores only the harness-commit line.
 
 Rules for the values (decided with the user, 2026-11-14):
-  * Capacity values carry their bound inside the value. Where the untraced (or traced) arm was clean at
-    the top tested rate, the true capacity is only known to be at least that rate, so the value text
-    starts with "$\\geq$" (for example redisPerfCapLossPct is "$\\geq$60"). A sentence that cites the
-    macro cannot drop the "at least". Loss is NA when an arm has no capacity, or when the traced arm is
-    clean at every tested rate (a loss is then not detectable, which is not the same as zero); the
-    full sentence from capacity_report.loss_text is in the ...CapLossText macro.
+  * Capacity (redefined 2026-11-14, final review; see capacity_report.py's docstring). The rate grid only
+    brackets each arm's capacity C: highest clean rate <= C < first failing rate. ...CapUntracedRange and
+    ...CapTracedRange carry that interval inside the value: "$[a, b)$", or "$\\geq$a" when the arm never
+    failed. ...CapTracedLo (highest clean traced rate) and ...CapTracedFirstFail are plain rates, for a
+    sentence that states the interval. ...CapLossMinPct is the loss lower bound, (untraced capacity - first
+    failing traced rate) / untraced capacity, with "$\\geq$" inside the value; it is NA when that bound is
+    not above zero or is undefined (a loss is then not detectable, which is not the same as zero), and
+    ...CapLossMinText is the full sentence from capacity_report.loss_text. ...CapGridStep is the grid step
+    at the traced failure. ...CapPlateauLo/Hi are descriptive only: the lowest and highest throughput a
+    traced run served above the traced capacity, rounded to 100.
   * The ...EffectMin and ...EffectMax macros are the smallest and largest two-block estimates (% change)
     over the levels whose verdict is "effect" (q < 0.05 and at least the noise floor; the verdict is
     set in analysis/twoblock_stats.py and analysis/nginx_stats.py). Levels without an effect do not
@@ -81,8 +85,10 @@ def macro_name(*parts):
 
 
 def tex_escape(s):
+    # A minus sign before a number. Done before "…" becomes the en-dash "--", and never right after a
+    # "-", so the en-dash of a range whose upper end is an unsigned 0.0 is not read as a minus sign.
+    s = re.sub(r"(?<![\w-])-(?=\d)", lambda m: "$-$", s)
     s = re.sub(r" ?%", lambda m: r"\,\%", s.replace("…", "--"))  # one pass, so "%" is never escaped twice
-    s = re.sub(r"(?<![\w])-(?=\d)", lambda m: "$-$", s)  # a minus sign before a number
     s = s.replace("&", r"\&").replace(">=", GEQ).replace("<=", r"$\leq$").replace("≈", r"$\approx$")
     s = s.replace("→", r"$\to$")
     return s.replace("<", "$<$").replace(">", "$>$")
@@ -118,15 +124,23 @@ def wilcoxon_family(wl, block):
     return wb.family(wl, block)
 
 
+def interval_tex(cap_, fail):
+    """An arm's capacity interval as TeX text (see the module docstring)."""
+    if cap_ is None:
+        return "NA" if fail is None else f"$<${fail}"
+    return f"{GEQ}{cap_}" if fail is None else f"$[{cap_}, {fail})$"
+
+
 def cap_values(res):
-    """-> (untraced, traced, loss pct), each TeX text with the bound inside (see the module docstring)."""
-    (ca, top_a, _), (cb, top_b, _) = res["cap_a"], res["cap_b"]
-    bound = lambda top: GEQ if top else ""
-    un = "NA" if ca is None else f"{bound(top_a)}{ca}"
-    tr = "NA" if cb is None else f"{bound(top_b)}{cb}"
-    if ca is None or cb is None or top_b:
-        return un, tr, "NA"
-    return un, tr, f"{bound(top_a)}{100 * (ca - cb) / ca:.0f}"
+    """-> (untraced interval, traced interval, loss lower bound in %), each TeX text."""
+    un = interval_tex(res["cap_a"][0], res["fail_a"])
+    tr = interval_tex(res["cap_b"][0], res["fail_b"])
+    _, pct, _ = cap.loss_bound(res)
+    return un, tr, ("NA" if pct is None or pct <= 0 else f"{GEQ}{pct:.0f}")
+
+
+def round100(x):
+    return str(int(round(x / 100) * 100))
 
 
 def wilcoxon_reading(at, rej, need):
@@ -260,11 +274,26 @@ def numbers():
         for mech, res in capacity(wl).items():
             csrc = f"{cap.WORKLOADS[wl][0]}/{mech}/capacity via capacity_report.analyse"
             un, tr, loss = cap_values(res)
-            out_.append((macro_name(wl, mech, "cap", "untraced"), un, csrc + " (cap_a)"))
-            out_.append((macro_name(wl, mech, "cap", "traced"), tr, csrc + " (cap_b)"))
-            out_.append((macro_name(wl, mech, "cap", "loss", "pct"), loss, csrc + " (100 * (cap_a - cap_b) / cap_a)"))
-            out_.append((macro_name(wl, mech, "cap", "loss", "text"), tex_escape(res["loss_text"]),
+            _, _, step = cap.loss_bound(res)
+            plat = res["plateau_b"]
+            out_.append((macro_name(wl, mech, "cap", "untraced", "range"), un,
+                         csrc + " (cap_a, fail_a: highest clean rate <= C < first failing rate)"))
+            out_.append((macro_name(wl, mech, "cap", "traced", "range"), tr,
+                         csrc + " (cap_b, fail_b: highest clean rate <= C < first failing rate)"))
+            out_.append((macro_name(wl, mech, "cap", "traced", "lo"), str(res["cap_b"][0]) if res["cap_b"][0] else "NA",
+                         csrc + " (cap_b: highest clean traced rate, lower end of the interval)"))
+            out_.append((macro_name(wl, mech, "cap", "traced", "first", "fail"), str(res["fail_b"] or "none"),
+                         csrc + " (fail_b: first failing traced rate, upper end of the interval)"))
+            out_.append((macro_name(wl, mech, "cap", "loss", "min", "pct"), loss,
+                         csrc + " (capacity_report.loss_bound: 100 * (cap_a - fail_b) / cap_a, NA if not > 0)"))
+            out_.append((macro_name(wl, mech, "cap", "loss", "min", "text"), tex_escape(res["loss_text"]),
                          csrc + " (capacity_report.loss_text)"))
+            out_.append((macro_name(wl, mech, "cap", "grid", "step"), "NA" if step is None else str(step),
+                         csrc + " (fail_b - cap_b)"))
+            out_.append((macro_name(wl, mech, "cap", "plateau", "lo"), "NA" if plat is None else round100(plat[0]),
+                         csrc + " (plateau_b: min throughput of traced runs above cap_b, rounded to 100; descriptive)"))
+            out_.append((macro_name(wl, mech, "cap", "plateau", "hi"), "NA" if plat is None else round100(plat[1]),
+                         csrc + " (plateau_b: max throughput of traced runs above cap_b, rounded to 100; descriptive)"))
             out_.append((macro_name(wl, mech, "drop", "onset"), tex_escape(st.onset_text(res, cap.WORKLOADS[wl][2])),
                          csrc + " (summary_table.onset_text)"))
             stray = res["cap_b"][2]
@@ -383,15 +412,20 @@ def table_overhead():
 
 
 def table_capacity():
-    lines = [r"\begin{tabular}{llllll}", r"\toprule",
-             r"Workload & Mechanism & Untraced capacity & Traced capacity & Loss (\%) & Drop onset \\", r"\midrule"]
+    lines = [r"\begin{tabular}{lllllll}", r"\toprule",
+             r"Workload & Mechanism & Untraced capacity & Traced capacity & Loss, lower bound (\%) "
+             r"& Traced plateau & Drop onset \\", r"\midrule"]
     for wl in WLS:
         unit = cap.WORKLOADS[wl][2]
         for mech, res in capacity(wl).items():
             un, tr, loss = cap_values(res)
-            if loss == "NA" and res["cap_a"][0] is not None and res["cap_b"][0] is not None:
-                loss = "not detectable (bound)"
-            lines.append(f"{wl} ({unit}) & {NAME[mech]} & {un} & {tr} & {loss} & {tex_escape(st.onset_text(res, unit))} " + r"\\")
+            _, pct, step = cap.loss_bound(res)
+            if loss == "NA" and pct is not None:
+                loss = f"none detectable (step {step})"
+            plat = res["plateau_b"]
+            pl = "NA" if plat is None else f"{round100(plat[0])}--{round100(plat[1])}"
+            lines.append(f"{wl} ({unit}) & {NAME[mech]} & {un} & {tr} & {loss} & {pl} "
+                         f"& {tex_escape(st.onset_text(res, unit))} " + r"\\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines) + "\n"
 

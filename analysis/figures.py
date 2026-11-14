@@ -4,6 +4,7 @@
 Usage (from the repository root; WSL or Linux, needs matplotlib):
     python3 -I analysis/figures.py           # writes analysis/figures/*.{pdf,png} and L_figures_data.csv
     python3 -I analysis/figures.py --check   # recompute the plotted data, fail if L_figures_data.csv differs
+                                             # (ignores the commit line and the matplotlib version)
 
 Like analysis/summary_table.py, this computes no new statistics; it draws
 committed results. Every plotted number is also written to
@@ -43,6 +44,7 @@ import hashlib
 import io
 import os
 import platform
+import re
 import statistics
 import sys
 
@@ -123,6 +125,15 @@ def inputs():
         cap.WL = wl
         paths += [cap.csv_path(m) for m in cap.MECHS]
     return paths
+
+
+def comparable(text):
+    """The data file as --check compares it: without the harness-commit line, and with the matplotlib
+    version cut from the version line. The version is still recorded, but a pip install reports
+    "3.10.7" where Ubuntu's apt package reports "3.10.7+dfsg1", for the same plotted numbers; the
+    data file holds numbers, not images. The Python version is still compared."""
+    keep = (l for l in text.splitlines() if "harness commit" not in l)
+    return "\n".join(re.sub(r", matplotlib \S+$", "", l) if l.startswith("# python ") else l for l in keep)
 
 
 def data_text(data):
@@ -232,9 +243,8 @@ def main():
     wide, narrow, capd = overhead_data("wide"), overhead_data("narrow"), capacity_data()
     text = data_text(wide + narrow + capd)
     if args.check:
-        strip = lambda t: "\n".join(l for l in t.splitlines() if "harness commit" not in l)
         with open(DATA, encoding="utf-8") as f:
-            if strip(f.read()) != strip(text):
+            if comparable(f.read()) != comparable(text):
                 sys.exit(f"{DATA} differs from a fresh computation")
         print("check ok")
         return

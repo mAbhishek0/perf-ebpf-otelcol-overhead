@@ -227,7 +227,7 @@ GENERATED_EXCLUDES = (":(exclude)analysis/results", ":(exclude)analysis/figures"
 
 def git_head():
     try:
-        out = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"],
+        out = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short=8", "HEAD"],
                              capture_output=True, text=True, check=True).stdout.strip()
         # "+local-edits" means edited code or raw inputs. The generated outputs
         # (GENERATED_EXCLUDES) are excluded: a full regeneration rewrites them one

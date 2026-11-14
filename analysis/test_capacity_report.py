@@ -32,17 +32,45 @@ class T(unittest.TestCase):
         r = c.analyse(rows)["wide"]
         self.assertEqual(r["cap_a"], (50000, True, []))
         self.assertEqual(r["cap_b"], (44000, False, []))
-        self.assertIn(">= 6000 req/s", c.loss_text(r, 50000))      # untraced top reached: a bound
+        # bound = untraced capacity - first failing traced rate (47000), not - traced capacity (44000)
+        self.assertEqual(r["fail_b"], 47000)
+        self.assertIsNone(r["fail_a"])
+        self.assertEqual(c.loss_bound(r), (3000, 6.0, 3000))
+        self.assertIn(">= 3000 req/s (>= 6.0 % of untraced capacity 50000)", c.loss_text(r, 50000))
+        self.assertEqual(c.interval_text(*r["cap_b"][:1], r["fail_b"]), "44000 <= C < 47000")
+        self.assertEqual(c.interval_text(r["cap_a"][0], r["fail_a"]), ">= 50000 (clean at every tested rate)")
 
     def test_both_clean_is_bound_not_zero(self):
         r = c.analyse(cell(40000) + cell(50000))["wide"]
         self.assertIn("not detectable up to 50000", c.loss_text(r, 50000))
+        self.assertEqual(c.loss_bound(r), (None, None, None))
+        self.assertIsNone(r["plateau_b"])
 
     def test_exact_loss_when_untraced_fails(self):
         rows = cell(40000) + cell(44000, b_errors=1) + cell(47000, a_p99=25.0, b_p99=25.0)
         r = c.analyse(rows)["wide"]
         self.assertEqual(r["cap_a"], (44000, False, []))
-        self.assertEqual(c.loss_text(r, 47000), "4000 req/s (9.1 % of untraced capacity 44000); resolution = rate grid")
+        self.assertEqual(r["fail_b"], 44000)  # traced failed where untraced was clean: loss > 0, size unresolved
+        self.assertTrue(c.loss_text(r, 47000).startswith("> 0 req/s"))
+
+    def test_same_ceiling_is_not_detectable_not_zero(self):
+        # fio's case: both arms clean up to 40000 and failing at 42000
+        rows = cell(36000) + cell(40000) + cell(42000, a_p99=25.0, b_p99=25.0)
+        r = c.analyse(rows)["wide"]
+        self.assertEqual((r["fail_a"], r["fail_b"]), (42000, 42000))
+        self.assertEqual(c.loss_bound(r), (-2000, -5.0, 2000))
+        text = c.loss_text(r, 42000)
+        self.assertEqual(text, "no loss detectable at the 2000-req/s grid step (not shown to be zero)")
+        self.assertEqual(c.interval_text(r["cap_a"][0], r["fail_a"]), "40000 <= C < 42000")
+
+    def test_plateau_is_traced_throughput_above_capacity(self):
+        rows = (cell(20000) + cell(25000, b_p99=25.0) + cell(30000, b_p99=25.0))
+        for r_ in rows:
+            if r_["traced"] == "1" and r_["rate_target"] != "20000":
+                r_["throughput"] = str(23000 + int(r_["role"][1]) * 100)
+        r = c.analyse(rows)["wide"]
+        self.assertEqual(r["plateau_b"], (23100.0, 23300.0))
+        self.assertEqual(c.plateau_text(r), "23100 to 23300 req/s (descriptive)")
 
     def test_drift_makes_both_arms_unclean(self):
         r = c.analyse(cell(40000) + cell(44000, verdict="drift"))["wide"]

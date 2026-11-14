@@ -1,5 +1,5 @@
 """Tests for analysis/twoblock_stats.py and the one-baseline case of
-nginx_stats._cell_arrangements. Run: python3 -I -m pytest -q analysis/test_twoblock_stats.py"""
+nginx_stats._cell_arrangements. Run: python3 -I analysis/test_twoblock_stats.py (or with pytest)."""
 import math
 import os
 import sys
@@ -44,3 +44,12 @@ def test_ab_drops_by_run_id():
     rows = [row("a1", "A1", 1), row("a2", "A2", 3)] + [row(f"b{i}", f"B{i}", 5) for i in range(1, 7)]
     a, b = tb.ab(rows, "x", {"a2", "b3"})
     assert a == [1.0] and len(b) == 5
+
+
+if __name__ == "__main__":
+    # Run directly like the other test files (python3 -I analysis/test_twoblock_stats.py); before
+    # 2026-11-14 (final review) this file had no runner, so running it directly tested nothing.
+    import unittest
+    tests = [unittest.FunctionTestCase(fn) for name, fn in sorted(globals().items())
+             if name.startswith("test_") and callable(fn)]
+    sys.exit(not unittest.TextTestRunner().run(unittest.TestSuite(tests)).wasSuccessful())

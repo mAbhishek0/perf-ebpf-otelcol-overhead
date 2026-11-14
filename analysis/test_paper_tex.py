@@ -18,6 +18,10 @@ class T(unittest.TestCase):
     def test_tex_escape(self):
         self.assertEqual(p.tex_escape("+3.0…+67.6 (3/4) 5 % >= 50000"), r"+3.0--+67.6 (3/4) 5\,\% $\geq$ 50000")
         self.assertEqual(p.tex_escape("-5.3…+2.0"), r"$-$5.3--+2.0")
+        self.assertEqual(p.tex_escape("-5.3…-2.0"), r"$-$5.3--$-$2.0")
+        # an unsigned 0.0 as the upper end keeps its en-dash and gets no minus sign
+        self.assertEqual(p.tex_escape("-3.9…0.0 (2/4)"), r"$-$3.9--0.0 (2/4)")
+        self.assertEqual(p.tex_escape("-0.4…0.0"), r"$-$0.4--0.0")
 
     def test_numbers_have_sources_and_unique_names(self):
         ns = p.numbers()
@@ -26,13 +30,26 @@ class T(unittest.TestCase):
         self.assertTrue(all(src for _, _, src in ns))
         self.assertTrue(all(re.fullmatch(r"[A-Za-z]+", n) for n in names), "macro names must be letters only")
 
-    def test_capacity_loss_carries_its_bound(self):
+    def test_capacity_bounds(self):
+        # 2026-11-14 final review: loss lower bound = (untraced capacity - first failing traced rate) /
+        # untraced capacity; the traced capacity is an interval [highest clean rate, first failing rate)
         v = {n: val for n, val, _ in p.numbers()}
-        self.assertEqual(v["redisPerfCapLossPct"], r"$\geq$60")
-        self.assertEqual(v["redisEbpfCapLossPct"], r"$\geq$40")
-        self.assertEqual(v["redisPerfCapUntraced"], r"$\geq$50000")
-        self.assertEqual(v["redisPerfCapTraced"], "20000")  # a failure was seen above it: no bound
-        self.assertEqual(v["fioPerfCapLossPct"], "0")  # disk limits both arms at the same rate
+        self.assertEqual(v["redisPerfCapLossMinPct"], r"$\geq$50")    # (50000 - 25000) / 50000
+        self.assertEqual(v["redisEbpfCapLossMinPct"], r"$\geq$20")    # (50000 - 40000) / 50000
+        self.assertEqual(v["nginxPerfCapLossMinPct"], r"$\geq$6")     # (50000 - 47000) / 50000
+        self.assertEqual(v["nginxEbpfCapLossMinPct"], r"$\geq$6")
+        self.assertEqual(v["redisPerfCapUntracedRange"], r"$\geq$50000")
+        self.assertEqual(v["redisPerfCapTracedRange"], "$[20000, 25000)$")
+        self.assertEqual((v["redisPerfCapTracedLo"], v["redisPerfCapTracedFirstFail"]), ("20000", "25000"))
+        self.assertEqual((v["redisPerfCapPlateauLo"], v["redisPerfCapPlateauHi"]), ("22800", "23700"))
+        self.assertEqual((v["redisEbpfCapPlateauLo"], v["redisEbpfCapPlateauHi"]), ("30600", "30800"))
+        # fio: both arms fail at 42000, so no loss is detectable at the grid step; never "0"
+        self.assertEqual(v["fioPerfCapLossMinPct"], "NA")
+        self.assertEqual(v["fioPerfCapGridStep"], "2000")
+        self.assertEqual(v["fioPerfCapUntracedRange"], "$[40000, 42000)$")
+        self.assertIn("no loss detectable at the 2000-IOPS grid step", v["fioPerfCapLossMinText"])
+        for old in ("redisPerfCapLossPct", "redisPerfCapTraced", "redisPerfCapUntraced", "fioPerfCapLossText"):
+            self.assertNotIn(old, v)  # old names are gone, so a stale \NUM stops the build
 
     def test_effect_min_max_only_over_effect_levels_and_na_kept(self):
         v = {n: val for n, val, _ in p.numbers()}
