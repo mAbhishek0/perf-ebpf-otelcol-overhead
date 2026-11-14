@@ -196,7 +196,10 @@ def git_head(rels):
     try:
         h = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short=8", "HEAD"],
                            capture_output=True, text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "-C", ROOT, "status", "--porcelain", "--", "analysis", *rels],
+        # generated outputs excluded, as in nginx_stats.git_head (pinned by their sha256 lines)
+        dirty = subprocess.run(["git", "-C", ROOT, "status", "--porcelain", "--", "analysis", *rels,
+                                ":(exclude)analysis/results", ":(exclude)analysis/figures",
+                                ":(exclude)paper/generated"],
                                capture_output=True, text=True).stdout.strip()
         return h + ("+local-edits" if dirty else "")
     except Exception:

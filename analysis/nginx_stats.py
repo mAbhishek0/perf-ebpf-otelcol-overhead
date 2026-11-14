@@ -220,12 +220,21 @@ def sha256(path):
         return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
 
 
+# git pathspecs that keep generated outputs out of the local-edits test (see git_head)
+GENERATED_EXCLUDES = (":(exclude)analysis/results", ":(exclude)analysis/figures",
+                      ":(exclude)paper/generated")
+
+
 def git_head():
     try:
         out = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"],
                              capture_output=True, text=True, check=True).stdout.strip()
+        # "+local-edits" means edited code or raw inputs. The generated outputs
+        # (GENERATED_EXCLUDES) are excluded: a full regeneration rewrites them one
+        # script at a time, and each one's own inputs are pinned by sha256 lines.
         dirty = subprocess.run(["git", "-C", ROOT, "status", "--porcelain", "--", "analysis",
-                                *INPUTS.values()], capture_output=True, text=True).stdout.strip()
+                                *INPUTS.values(), *GENERATED_EXCLUDES],
+                               capture_output=True, text=True).stdout.strip()
         return out + ("+local-edits" if dirty else "")
     except Exception:
         return "unknown"
