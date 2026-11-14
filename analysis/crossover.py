@@ -6,7 +6,9 @@ Usage (from the repository root; WSL or Linux):
     python3 -I analysis/crossover.py --check   # recompute, fail if the outputs differ
 
 Answers RQ5 of the paper design (docs/plans/2026-11-14-paper-design.md, section 4 item 1). Rules,
-fixed here before any output of this script was computed (2026-11-14):
+fixed here before any output of this script was computed (2026-11-14), except two rules that were
+added later, after seeing the first outputs (the fit-withholding rule and the noise rule; see the
+post-hoc paragraph at the end of this docstring):
   Added CPU   per cell and block = mean(B workload_cpu_cores) - mean(A workload_cpu_cores)
               + mean(B tracer_cpu_cores), in cores. Generator CPU is not added (for fio the
               generator is the workload). In wide scope, probe time in other tasks is not in
@@ -59,6 +61,8 @@ RES = os.path.join(ROOT, "analysis", "results")
 NA = "NA"
 MIN_R2 = 0.9
 NOISE_CORES = 0.05
+NOTE = ("# note: two post-hoc rules, chosen after seeing the first outputs: a fitted value is NA unless its fit has "
+        "R^2 >= 0.9 and slope > 0; a crossover is \"within noise\" if max |difference| < 0.05 cores")
 NOISE_TEXT = "difference within noise (< 0.05 cores), not reported"
 COLS = ["workload", "mechanism", "scope", "added_cores_lowest", "added_cores_highest", "events_per_s_highest",
         "fixed_cost_cores", "ns_per_event", "r2_events", "cores_per_1000_rate", "r2_rate", "threshold_rate"]
@@ -206,7 +210,7 @@ def main():
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     per, pairs = compute()
-    hdr = "\n".join(out.header("crossover.py", inputs(), "# ")) + "\n"
+    hdr = "\n".join(out.header("crossover.py", inputs(), "# ")) + "\n" + NOTE + "\n"
     outs = {os.path.join(RES, "L_crossover.csv"): hdr + out.to_csv(per, COLS),
             os.path.join(RES, "L_crossover_pairs.csv"): hdr + out.to_csv(pairs, PAIR_COLS),
             os.path.join(RES, "L_crossover.md"): to_md(per, pairs)}
