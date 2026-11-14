@@ -4,6 +4,8 @@ Platform S (the 192-core server) ran 440 runs through the pipeline in [../docs/d
 
 Compiled 2026-10-14 from SERVER-NOTES.md, the server README, all results docs, LEARNING.md, git history and script header comments. Two items are **inferences, not documented findings**, and are marked as such; both need checking on the laptop. Add new lessons here as they turn up, and mark any item a later finding overturns instead of deleting it.
 
+**Note, 2026-11-14 (final review):** under the user's "argument only" decision for the paper, the Platform S figures, directions and host details in this file (for example the co-location item below and the core count above) are not claims of this project. They stay as the record of what the server work found. The paper does not analyse them, and none of its results rests on them.
+
 ## Host configuration (SMT, boost, governor, cpusets, sysfs that lies)
 
 - **Boost must be written before SMT is disabled.** On S, writing boost=0 after SMT-off was silently ignored: every sysfs file read back 0 and 2.25 GHz, but turbostat measured 3724 MHz. Writing boost while SMT was still on worked and held after SMT-off; 03 was reordered. **Laptop:** governor and boost first, then SMT, with a comment saying the order is load-bearing. The quirk may not exist on Zen 2, but only measuring tells. (SERVER-NOTES §4.1, `5aa7313`)
@@ -26,6 +28,7 @@ Compiled 2026-10-14 from SERVER-NOTES.md, the server README, all results docs, L
 ## Workload and load generator (wrk2, nginx, rate calibration, co-location)
 
 - **Co-location is a biased estimate, not a bound; the direction depends on the mechanism.** With wrk2 on the tracer's 2 cores, perf wide p999 read +12/+20/+49/+2769%; isolated, −0.24/−0.35/+0.82/+3.93%. eBPF narrow E4 read −11.64% co-located vs −1.35% isolated. **Laptop:** the 4+2+2 layout is right; never call a co-located number conservative. (GEN2-ARM-RESULTS-S.md, GEN2-ARM-RESULTS-ebpf-S.md, `beda8d9`)
+  - **Note, 2026-11-14 (final review):** the numbers and directions in this item are withdrawn from this project's claims under the "argument only" decision. The paper states co-location as an argument only; the item stays as the record of what was seen on S.
 - **`loadgen_cpu_cores` is necessary, not sufficient.** It caught the starved perf E4 cell (0.8883 vs 0.9858 cores) but passed perf E1–E3, which were inflated by 12–48 points; for eBPF it fired on exactly the understating cells. **Laptop:** record it every run, compare traced vs bracket mean, read it against the generator cpuset's capacity; a pass is not "clean". (`../docs/plan/measurement-analysis.md` §1)
 - **The ladder's ceiling was wrk2's, not nginx's.** Baseline p99 went 1.81 ms at 5k → 1.75 s at 140k with `-t2 -c100`; at `-t4 -c400` p99 was 26.4 ms and nginx used 36% of its cores. **Laptop:** run a laptop pilot ramp (S's 10k/20k/40k/80k is only a default), log generator CPU at each point, never call the top level "near nginx's capacity". Same question open for fio and memtier. (SERVER-NOTES §4.5, `800b1c7`)
 - **One generator configuration across every cell and mechanism.** S used `wrk2 -t2 -c100 -L` everywhere. **Laptop:** pick `-t/-c` once from the pilot, freeze and record it; ramp and measured invocations both pinned to generator cores. (04)

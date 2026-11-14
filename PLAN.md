@@ -18,7 +18,7 @@ From the brief ([P04](../P04_Overhead_of_eBPF_Observability.md)):
 
 Three workloads: **nginx** (web server, load from wrk2), **fio** (disk I/O), **redis** (key-value store, load from memtier).
 
-The laptop (Platform L) is the main dataset and, since 2026-11-09, the main goal of the project. The 192-core server (Platform S) is on hold indefinitely. Its finished nginx results appear in the paper only as side notes.
+The laptop (Platform L) is the main dataset and, since 2026-11-09, the main goal of the project. The 192-core server (Platform S) is on hold indefinitely. Its finished nginx results appear in the paper only as side notes. **Note, 2026-11-14 (final review):** the paper now states Platform S as an argument only, with no S number, direction or host detail; the core count above is not a claim of this project.
 
 **Deadline: 2026-11-30 for all runs and their analysis.** The paper is written after that.
 
