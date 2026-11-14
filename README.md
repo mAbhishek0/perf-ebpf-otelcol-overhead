@@ -374,7 +374,8 @@ Checklist, rewritten 2026-11-13 from the State section and the timeline. Tick an
 - [x] Paper task 14: Introduction, Conclusion and Abstract (`paper/sections/{introduction,conclusion,abstract}.tex`; timeline 87)
 - [x] Paper task 15: Appendix, with a generated setup table and the rerun commands (`paper/sections/appendix.tex`; timeline 88)
 - [x] Paper task 16, steps 1–4: every check, clean regeneration, build and a full read-through (timeline 89)
-- [ ] Paper task 16, steps 5–6, after the final whole-branch review and the user's decision: tag `course-v1`, merge `paper` into master, push, submit by 2026-11-30
+- [x] Paper task 16, step 5: tag `course-v1`, merge `paper` into master, push (done 2026-11-14, timeline 92)
+- [ ] Paper task 16, step 6: the user submits `paper/main.pdf` and the repository URL at tag `course-v1` by 2026-11-30; record it in the timeline
 - [x] Paper task 1: pre-registered Wilcoxon per block, all workloads (`analysis/wilcoxon_blocks.py`; timeline 74: nginx and fio null by construction, redis not: 61 and 68 tests at the minimum p are all rejected)
 - [x] Paper task 2: added CPU, cost per event and rate, 5 % threshold, crossovers (`analysis/crossover.py`; timeline 75)
 - [x] Paper task 3: untraced absolute values and requests per window behind p99 and p999 (`analysis/absolute_table.py`; timeline 76)
