@@ -1,2 +1,100 @@
 \section{Related Work}\label{sec:related}
-% Prior overhead studies; cite only checked sources.
+% Source for every claim: paper/notes/related-work.md (read level, pages and tables per entry).
+% Specific findings are cited only where the notes give a page or table; abstract-only and
+% unread entries are cited by topic only. Cited literature values carry "% lint: ok (cited ...)".
+
+Prior work on tracing overhead falls into five groups.
+We describe each group and then show, in Table~\ref{tab:gap}, what our study adds.
+In this section, \emph{eBPF-based tracing} means tracing with any eBPF tool.
+Elsewhere in the paper, eBPF means our BCC mechanism only.
+For five of the papers below we have read only the abstract.
+We cite those for their topic, not for their numbers, and we say so where it matters.
+
+\emph{eBPF fundamentals.}
+eBPF descends from the BSD Packet Filter, which dropped unwanted packets inside the kernel so that they were never copied to user space~\cite{mccanne1993bpf}.
+That idea, filtering where the event happens, is the reason eBPF is expected to be cheap.
+BCC documents the probe types, maps and perf buffer that our eBPF mechanism uses~\cite{bccrefguide}; Section~\ref{sec:background} explains them.
+We found no paper in this group that measures the cost of such filtering on a running service.
+
+\emph{eBPF overhead studies.}
+Volpert et al.\ measured how much eBPF (through bpftrace) and SystemTap slow down the \texttt{open} and \texttt{mmap} system calls, for five probe types~\cite{volpert2025quantification}.
+Both tools showed a measurable cost, and user-space probes were the most expensive~\cite[Section~6.1, p.~127]{volpert2025quantification}.
+Sending data out added little for eBPF but much for SystemTap~\cite[Section~6.1, p.~127]{volpert2025quantification}.
+They also note that a probe's overhead is relative to the cost of the system call it instruments~\cite[Section~6.1, p.~127]{volpert2025quantification}.
+Their benchmark is a fixed-time loop of system calls, not a service under load.
+Machado et al.\ built three tracing tools on each of five eBPF libraries, BCC among them, and ran them under fio~\cite{machado2025snowflakes}.
+Event loss differed widely between libraries.
+In the read-only workload with their \texttt{rw-tracer} tool, BCC captured 47.45\,\% of events and bpftrace 13.64\,\%, while libbpf captured all of them~\cite[Section~3.1, p.~33]{machado2025snowflakes}. % lint: ok (cited literature value, not our result)
+With larger payloads, every library captured under 1\,\% of events in the read-only case, and CPU use rose by 1.79 to 2.35 times~\cite[Section~3.1, p.~33]{machado2025snowflakes}. % lint: ok (cited literature value, not our result)
+This is the closest evidence that the library, not only the mechanism, decides how many events are lost; it is why our eBPF results speak for BCC only.
+Naas et al.\ split the overhead of eBPF I/O tracing into the stages of its pipeline on the storage path~\cite{naas2026cheops}; we have read only its abstract.
+It is the closest paper to our fio results.
+Craun et al.\ studied the cost that eBPF-based tracing puts on processes that are not traced, and where per-process filtering should happen~\cite{craun2024untraced} (abstract only).
+That topic bears on our narrow scope, whose eBPF probes filter after they fire (Section~\ref{sec:disc-scope}).
+Domaschka et al.\ compared eBPF-based tracing of PostgreSQL and MySQL with the databases' own built-in tracing~\cite{domaschka2023ebpf} (abstract only).
+Rezvani et al.\ used eBPF system-call tracing to estimate request-level metrics of latency-sensitive services~\cite{rezvani2024ispass}.
+They describe its overhead as low, but the preprint we read does not yet show that measurement, so we do not quote it.
+In these papers, eBPF is either the only mechanism or is compared with other kernel tracers on a synthetic loop.
+None measures perf, eBPF and a collector side by side on several services at several rates.
+
+\emph{perf, ftrace and tracer comparisons.}
+Gebai and Dagenais surveyed kernel and user-space tracers and measured the cost of one tracepoint hit for LTTng, ftrace, perf, eBPF, SystemTap and others~\cite{gebai2018survey}.
+Their numbers, which Section~\ref{sec:bg-ebpf} quotes, put perf and eBPF close to each other per event~\cite[Table~3]{gebai2018survey}.
+They state that they focus on the cost of single tracepoints rather than the impact on general workloads~\cite[Section~6.1, p.~26:15]{gebai2018survey}.
+Their test machine and kernel are from 2018.
+Volpert et al.\ also compare tracers, with ftrace as a reference~\cite{volpert2025quantification}.
+Both studies give cost per event, in isolation.
+Our question is the next step: what that cost becomes on a service, at a given rate, in workload CPU, tail latency and capacity.
+
+\emph{Collector and agent overhead.}
+N\~{o}u et al.\ studied the overhead of OpenTelemetry and Elastic APM distributed tracing on microservice and serverless workloads~\cite{nou2025tracing} (abstract only).
+Reichelt et al.\ compared seven Java tracing agents, OpenTelemetry among them, with the MooBench microbenchmark~\cite{reichelt2026agents} (abstract only).
+Both measure tracing inside the application, where each request creates a record.
+Our collector is different in kind.
+It runs as a sidecar in scraper mode and reads counters, so its cost does not follow the request rate (Section~\ref{sec:bg-collector}).
+Our collector results therefore do not test the questions these papers ask, and theirs do not predict ours.
+
+\emph{Measurement methodology.}
+A second line of work concerns how to measure at all.
+It covers rules for reporting performance results~\cite{hoefler2015benchmarking}, bias that small setup details can cause~\cite{mytkowicz2009wrong}, and statistically sound comparison and repetition design~\cite{georges2007rigorous,kalibera2013rigorous}.
+We cite these papers for their topic only; we have not yet drawn a specific rule from them.
+Our design follows the same concerns in concrete ways.
+Each cell is an A-B-A bracket: untraced runs before and after the traced runs, with a drift check between them (Section~\ref{sec:method-protocol}).
+Each cell runs in two blocks, in separate sessions.
+The primary test is an exact permutation test over both blocks, with Benjamini-Hochberg correction~\cite{benjamini1995fdr}.
+The planned single-block Wilcoxon signed-rank test~\cite{wilcoxon1945} is reported as well; for nginx and fio it is null by construction (Section~\ref{sec:method-stats}).
+We report effects with confidence intervals and a noise floor, and we never read a null result as no overhead.
+
+\emph{The gap.}
+Table~\ref{tab:gap} compares the closest papers with this study.
+Earlier work measures one mechanism family, or one workload, or cost per event without a workload.
+None that we found combines a system profiler, an eBPF toolkit and a collector on the same harness.
+None measures the same mechanisms across a rate ladder on three services, together with capacity loss and drop rate.
+None repeats each cell in independent blocks with exact tests.
+Our study is still narrow in its own ways: one laptop, BCC only, and the collector in scraper mode only (Section~\ref{sec:threats}).
+
+\begin{table*}[t]
+\centering
+\caption{The closest prior work and this study. ``Abstract only'' rows describe the topic from the abstract; ``n/r'' means not read. A dash means the item is not part of the measurements we read.}
+\label{tab:gap}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}*{6}{>{\raggedright\arraybackslash}p{0.145\textwidth}}@{}}
+\toprule
+Study & Mechanisms compared & Workloads & Load levels & Capacity / drops & Repeated blocks, exact tests \\
+\midrule
+Gebai and Dagenais~\cite{gebai2018survey} & LTTng, ftrace, perf, eBPF, SystemTap and others & one tracepoint (microbenchmark) & -- & -- & mean and standard deviation \\
+\addlinespace
+Volpert et al.~\cite{volpert2025quantification} & eBPF (bpftrace), SystemTap; ftrace as reference & \texttt{open}, \texttt{mmap} system-call loop & one fixed-time loop & -- & -- \\
+\addlinespace
+Machado et al.~\cite{machado2025snowflakes} & five eBPF libraries (incl.\ BCC) & fio: read, write, mixed & -- & event loss & 3 repetitions, mean and standard deviation \\
+\addlinespace
+Naas et al.~\cite{naas2026cheops} (abstract only) & eBPF I/O tracing, by pipeline stage & storage I/O & n/r & n/r & n/r \\
+\addlinespace
+N\~{o}u et al.~\cite{nou2025tracing} (abstract only) & OpenTelemetry, Elastic APM (in the application) & microservice, serverless & n/r & n/r & n/r \\
+\addlinespace
+Reichelt et al.~\cite{reichelt2026agents} (abstract only) & seven Java tracing agents & MooBench microbenchmark & n/r & n/r & n/r \\
+\addlinespace
+This study & perf, eBPF (BCC), collector (scraper mode); narrow and wide scope & nginx, fio, redis & four rate levels per workload & capacity and drop onset (perf, eBPF wide); drop rate in every cell & two blocks; exact permutation test with BH, plus Wilcoxon \\
+\bottomrule
+\end{tabular}
+\end{table*}
