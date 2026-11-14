@@ -144,7 +144,7 @@ Written 2026-11-14 (paper Task 7). These notes back the entries in `paper/refere
 - Cluster: E.
 
 ## wilcoxon1945
-- Verified: DOI 10.2307/3001968 (Crossref; Biometrics Bulletin, vol. 1, no. 6, December 1945). Crossref gives only the start page, 80, so the entry lists `pages = {80}`. The end page was not confirmed.
+- Verified: DOI 10.2307/3001968 (Crossref; Biometrics Bulletin, vol. 1, no. 6, December 1945, pp. 80-83). Crossref and OpenAlex give only the start page (80). The end page 83 was confirmed from the JSTOR cover page of a scanned copy of the paper (sci2s.ugr.es/keel/pdf/algorithm/articulo/wilcoxon1945.pdf, 5 PDF pages: cover plus 4), which reads "Biometrics Bulletin, Vol. 1, No. 6. (Dec., 1945), pp. 80-83". JSTOR's own page itself was blocked (bot challenge).
 - Read: not read.
 - Claim we cite: the signed-rank test used in our pre-registered per-cell test. Intended use only.
 - Cluster: E.
