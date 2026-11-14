@@ -17,7 +17,7 @@ The full key list is in \nolinkurl{analysis/results/L_setup.md}.
 
 \begin{table*}[tp]
 \centering
-\caption{Host and tool versions, from the 23 provenance files of the main matrices (both blocks) and the capacity tests. Files: how many of them record the key; the fio keys are recorded only in fio sessions and the redis keys only in redis sessions. No key has more than one value. A sha256 is cut to its first 12 hex digits.} % lint: ok (count of files)
+\caption{Host and tool versions, from the 23 provenance files of the main matrices (both blocks) and the capacity tests. Files: how many record the key. The fio and redis keys, and some host keys added to the files later, appear only in fio or redis sessions (IRQ time accounting: 8 of 23). No key has two values; a sha256 is cut to 12 hex digits.} % lint: ok (count of files)
 \label{tab:setup}
 \footnotesize
 \input{generated/table_setup}
@@ -30,7 +30,7 @@ It has two 8\,GB DDR4-3200 modules in dual channel. % lint: ok (hardware descrip
 The drive is a QLC NVMe drive with an SLC write cache.
 % Source: README.md "Workload-specific notes".
 The kernel's security mitigations stay at their defaults: retbleed, SRSO, Spectre v2 retpolines and vmscape IBPB are active.
-They raise the cost of each system call, which is what tracers add to.
+Several add work to kernel returns and indirect calls, so each system call costs more; that is the path the wide-scope probes hook.
 % Source: common/mech/collector.env, the collector YAML templates.
 The collector batches its metric points (batch size 512) and passes them to a \texttt{debug} exporter with a sending queue of 512 points. % lint: ok (configuration)
 The exporter discards them, so the collector's CPU covers receiving, scraping and batching, but not sending.
@@ -68,7 +68,7 @@ Each run is one row of a committed CSV file.
 There is one file per workload, mechanism and block, in the folders \nolinkurl{results/} (block 1) and \nolinkurl{results-block2/} (block 2), and one per capacity test, in \nolinkurl{capacity/}.
 These CSV files are the raw data the analysis reads.
 Each run's small files are committed too, in a \nolinkurl{raw/} folder beside its CSV; some scripts read from there (the drift verdicts and fio's own report).
-The bulky per-run files are not in the repository: perf's \nolinkurl{perf.data}, the per-sample time series, the trace logs and the host state (see \nolinkurl{.gitignore}).
+The bulky per-run files are not in the repository: perf's \nolinkurl{perf.data}, the per-sample time series, the trace logs and the host-state folder \nolinkurl{state/} (see \nolinkurl{.gitignore}).
 No analysis script reads them.
 
 \emph{Analysis.}
@@ -76,11 +76,10 @@ Run these from the repository root, in WSL or Linux, with Python 3.14.4 (standar
 Each script writes a header with the harness commit, the Python version and the sha256 of every input.
 With \texttt{-{}-check}, it recomputes its outputs and fails if they differ from the committed ones.
 Only the harness-commit line is ignored, so the check also fails under another Python version.
-\nolinkurl{redis_levels.py} has no check mode; rerun it and confirm that \texttt{git diff} shows no change.
 \begin{scriptsize}
 \begin{verbatim}
 python3 -I analysis/nginx_stats.py --check
-python3 -I analysis/redis_levels.py && git diff --exit-code
+python3 -I analysis/redis_levels.py --check
 python3 -I analysis/twoblock_stats.py \
     --workload fio --check
 python3 -I analysis/twoblock_stats.py \
