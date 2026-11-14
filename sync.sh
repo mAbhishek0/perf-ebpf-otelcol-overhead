@@ -4,6 +4,7 @@
 #
 #   bash sync.sh pull
 #   bash sync.sh push            # pushes commits already made
+#   bash sync.sh push-tag TAG    # pushes one existing tag (push does not send tags)
 #   bash sync.sh force-push SHA  # overwrite remote branch, only if it is still at SHA
 #
 # .sync.env (gitignored, never committed, never pasted into chat):
@@ -41,6 +42,7 @@ BRANCH=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)
 case ${1:-} in
   pull) g pull --ff-only "$GITHUB_REPO_URL" "$BRANCH" ;;
   push) g push "$GITHUB_REPO_URL" "HEAD:$BRANCH" ;;
+  push-tag) g push "$GITHUB_REPO_URL" "refs/tags/${2:?usage: sync.sh push-tag <tag>}" ;;
   force-push) g push --force-with-lease="$BRANCH:${2:?usage: sync.sh force-push <expected remote sha>}" "$GITHUB_REPO_URL" "HEAD:$BRANCH" ;;
-  *) echo "usage: bash sync.sh pull|push|force-push SHA" >&2; exit 1 ;;
+  *) echo "usage: bash sync.sh pull|push|push-tag TAG|force-push SHA" >&2; exit 1 ;;
 esac
