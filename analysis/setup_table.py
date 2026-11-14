@@ -61,27 +61,46 @@ def files():
     return sorted({p for pat in PATTERNS for p in glob.glob(os.path.join(ROOT, pat))})
 
 
+def table_rows(envs):
+    """Markdown table rows for a list of parsed provenance files (pure, testable)."""
+    n = len(envs)
+    d = distinct(envs)
+    rows = ["| key | value (files) | note |", "|---|---|---|"]
+    for k in sorted(d):
+        present = sum(d[k].values())
+        notes = []
+        if k in BY_DESIGN:
+            if len(d[k]) == 1:
+                vals = "`%s` (%d)" % next(iter(d[k].items()))
+                notes.append("differs by design; one value")
+            else:
+                vals = f"{len(d[k])} distinct (not listed)"
+                notes.append("differs by design")
+        else:
+            vals = "; ".join(f"`{v}` ({c})" for v, c in sorted(d[k].items()))
+            if len(d[k]) > 1:
+                notes.append("VARIES")
+        if present < n:
+            notes.append(f"present in {present} of {n} (absent in {n - present})")
+        rows.append(f"| {k} | {vals} | {'; '.join(notes)} |")
+    return rows
+
+
 def render():
     fs = files()
     envs = []
     for p in fs:
         with open(p, encoding="utf-8") as f:
             envs.append(parse_env(f.read()))
-    d = distinct(envs)
+    hdr = out.header("setup_table.py", fs, "")  # [commit, python, one line per input]
     md = ["# Setup across the provenance files, Platform L (generated, do not edit)", ""]
-    md += ["- " + l for l in out.header("setup_table.py", fs, "")[:2]]
+    md += ["- " + l for l in hdr[:2]]
     md += [f"- provenance files read: {len(fs)} (folders: results, results-block2, capacity)",
            "- excluded, not part of the paper's data: " + "; ".join(EXCLUDED),
            "- no provenance files: nginx perf and eBPF block 1 (reconstructed in "
            "nginx-wrk2/{perf,ebpf}/results/PROVENANCE.md)"]
-    md += ["- " + l for l in out.header("setup_table.py", fs, "")[2:]]
-    md += ["", "| key | value (files) | note |", "|---|---|---|"]
-    for k in sorted(d):
-        if k in BY_DESIGN:
-            md.append(f"| {k} | {len(d[k])} distinct values | differs by design |")
-            continue
-        vals = "; ".join(f"`{v}` ({n})" for v, n in sorted(d[k].items()))
-        md.append(f"| {k} | {vals} | {'VARIES' if len(d[k]) > 1 else ''} |")
+    md += ["- " + l for l in hdr[2:]]
+    md += [""] + table_rows(envs)
     return "\n".join(md) + "\n"
 
 

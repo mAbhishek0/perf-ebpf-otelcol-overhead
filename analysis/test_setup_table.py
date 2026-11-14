@@ -21,6 +21,22 @@ class T(unittest.TestCase):
         self.assertEqual(d["KERNEL"], {"a": 2, "b": 1})
         self.assertEqual(d["X"], {"1": 1})
 
+    def test_table_rows(self):
+        envs = [{"K": "a", "H": "x", "W": "1", "ONLY": "q", "L": "0"},
+                {"K": "b", "H": "x", "W": "2", "L": "0"},
+                {"K": "a", "H": "x", "W": "3", "L": "0"}]
+        old = s.BY_DESIGN
+        s.BY_DESIGN = ("W", "L")
+        try:
+            rows = "\n".join(s.table_rows(envs))
+        finally:
+            s.BY_DESIGN = old
+        self.assertIn("| K | `a` (2); `b` (1) | VARIES |", rows)
+        self.assertIn("| H | `x` (3) |  |", rows)
+        self.assertIn("| W | 3 distinct (not listed) | differs by design |", rows)
+        self.assertIn("| L | `0` (3) | differs by design; one value |", rows)
+        self.assertIn("| ONLY | `q` (1) | present in 1 of 3 (absent in 2) |", rows)
+
 
 if __name__ == "__main__":
     unittest.main()
