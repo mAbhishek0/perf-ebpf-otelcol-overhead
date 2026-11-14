@@ -14,7 +14,7 @@ Every design rule below was fixed before the data it applies to, unless the text
 All runs use one laptop, Platform L, with an 8-core AMD Ryzen~7 4800H and Linux 7.0.0-43-generic (details in Appendix~\ref{sec:appendix}). % lint: ok (hardware description)
 The harness turns off simultaneous multithreading (SMT, two hardware threads per core) and frequency boost.
 It caps the clock at the 2.9\,GHz base clock and records each run's measured clock range.
-\NUM{freqOutOfBandTraced} traced runs exceeded the cap (up to \NUM{freqOutOfBandMaxGHz}\,GHz); they are flagged, not dropped.
+\NUM{freqOutOfBandTraced} traced perf wide runs exceeded the cap (up to \NUM{freqOutOfBandMaxGHz}\,GHz); they are flagged, not dropped.
 It also sets the \texttt{performance} frequency governor, runs the fans at full speed, stops background services and requires AC power.
 
 % Source: common/config.env WORKLOAD_CPUS, TRACER_CPUS, GEN_CPUS, OS_CPUS.
@@ -140,14 +140,16 @@ An arm (untraced or traced) is \emph{clean} at a rate if the bracket passed the 
 Every run must also serve at least 99\,\% of the target rate, with p99 below ten times the lowest rate's median untraced p99. % lint: ok (design rule)
 \emph{Capacity} is the highest rate at which an arm is clean, and clean at every lower rate; if that is the top rate, capacity is only at least that rate.
 The \emph{drop onset} is the lowest rate at which a traced run lost an event.
+These criteria were fixed before any capacity data.
 
 \subsection{Cost per Event and Crossovers}\label{sec:method-crossover}
 % Source: analysis/crossover.py docstring (rules and the post-hoc paragraph).
 \emph{Added CPU} is the extra workload CPU plus the tracer CPU, in cores.
 Per workload, mechanism and scope, a least-squares line fits added CPU against events per second over the eight level-and-block points.
-Its intercept is a fixed cost, and its slope a cost per event.
+Its intercept is a fixed cost in cores, and its slope a cost per event in nanoseconds.
 The \emph{threshold rate} is the lowest tested rate whose workload-CPU estimate is an effect of at least 5\,\%, the drift limit. % lint: ok (design rule)
 A \emph{crossover} is a rate where two mechanisms' added CPU changes order, interpolated in $\log_2$ of the rate and never extrapolated.
+These rules were fixed before computing.
 Two reporting rules were added after seeing the first outputs, so they are post hoc.
 A fit is reported only if $R^2\ge 0.9$ and its slope is positive.
 A pair whose largest difference is below 0.05 cores is reported as within noise. % lint: ok (design rule, post hoc)
