@@ -79,7 +79,7 @@ It does not grow with the rate (there is no effect at E4), and the collector's c
 \subsection{RQ3: Throughput Loss and Drop Rate}\label{sec:res-capacity}
 \begin{table*}[tp]
 \centering
-\caption{Capacity and drop onset, wide scope. The rate grid only brackets each capacity. $[a, b)$: the arm was clean at $a$ and at every lower rate, and first failed at $b$. $\geq$: the arm was clean at every tested rate, so its capacity may be larger. Loss is a lower bound: the untraced capacity minus the first failing traced rate, as a share of the untraced capacity. Traced plateau (descriptive, not tested): the lowest to highest throughput a traced run served at rates above its capacity, rounded to 100.} % lint: ok (rounding rule)
+\caption{Capacity and drop onset, wide scope. The rate grid only brackets each capacity. $[a, b)$: the arm was clean at $a$ and at every lower rate, and first failed at $b$. $\geq$: the arm was clean at every tested rate, so its capacity may be larger. Loss is a lower bound: the untraced capacity minus the first failing traced rate, as a share of the untraced capacity. Traced throughput above capacity (descriptive, not tested): the lowest to highest throughput a traced run served at rates above its capacity, rounded outward to 100. It is a plateau for redis, not for nginx, whose traced runs mostly kept up.} % lint: ok (rounding rule)
 \label{tab:capacity}
 \footnotesize
 \input{generated/table_capacity}
@@ -102,7 +102,7 @@ Under eBPF it was clean at \NUM{redisEbpfCapTracedLo} req/s and first failed at 
 The true traced capacity lies below the first failing rate.
 So the loss is at least the untraced capacity minus that rate: \NUM{redisPerfCapLossMinPct}\,\% under perf and \NUM{redisEbpfCapLossMinPct}\,\% under eBPF.
 Above their capacity, the traced runs served only \NUM{redisPerfCapPlateauLo} to \NUM{redisPerfCapPlateauHi} req/s under perf and \NUM{redisEbpfCapPlateauLo} to \NUM{redisEbpfCapPlateauHi} req/s under eBPF, whatever the target rate.
-This plateau is descriptive, not a tested capacity.
+This plateau is descriptive, not a tested capacity; the range is rounded outward, so it contains every run.
 nginx loses \NUM{nginxPerfCapLossMinPct}\,\% under both mechanisms: its untraced capacity is \NUM{nginxPerfCapUntracedRange} req/s, and both traced arms were clean at \NUM{nginxPerfCapTracedLo} req/s and first failed at \NUM{nginxPerfCapTracedFirstFail} req/s.
 We did not study which resource limits nginx, so the bottleneck principle does not explain this loss.
 eBPF's nginx capacity rests on one failed run, a start-of-window transient, and the eBPF arm was clean again at \NUM{nginxEbpfCapCleanAbove} req/s.

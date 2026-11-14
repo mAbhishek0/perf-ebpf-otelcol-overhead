@@ -21,8 +21,10 @@ It also sets the \texttt{performance} frequency governor, runs the fans at full 
 The workload runs on CPUs 0, 2, 4 and 6, the whole first L3 cache group.
 The tracer runs on CPUs 8 and 10.
 The load generator runs on CPUs 12 and 14, which also hold the operating system's services and interrupts.
-The generator has its own cores because sharing cores with the tracer adds contention to the traced arm only, and how it moves latency depends on the mechanism, so its sign cannot be known in advance (Section~\ref{sec:disc-lessons}).
-An earlier nginx-only pilot on another machine showed biases in both directions; those data are not analysed in this paper, and we draw no quantitative claim from them.
+Sharing cores adds contention to the traced arm only.
+Its effect on latency need not have the same sign for every mechanism, so a co-located cell is neither an upper nor a lower bound.
+We therefore give the generator its own cores (Section~\ref{sec:disc-lessons}).
+An earlier nginx-only setup on another machine used shared cores; it is not analysed in this paper, and no claim here rests on it.
 
 \subsection{Workloads and Rate Levels}\label{sec:method-workloads}
 % Sources: <workload>/pilot.env (ladders and knobs), fio/fio.env, redis-memtier/redis.env, common/config.env.
@@ -141,10 +143,10 @@ Every run must also serve at least 99\,\% of the target rate, with p99 below ten
 The grid only brackets the true capacity: it lies between that rate and the first rate at which the arm failed, or is at least the top rate if the arm never failed.
 We report the throughput loss as a lower bound: the untraced capacity minus the first failing traced rate, as a share of the untraced capacity.
 We take the first failing rate, not the highest clean one, because the true traced capacity lies below it, so the bound can never overstate the loss.
-Above its capacity, the throughput a traced arm still served is given as a descriptive plateau, not a tested value.
+Above its capacity, the throughput a traced arm still served is given as a descriptive range, not a tested value.
 The \emph{drop onset} is the lowest rate at which a traced run lost an event.
 These criteria were fixed before any capacity data.
-The loss bound was not: until the final review it used the highest clean traced rate, which is not a lower bound, so we changed it after seeing the data.
+The loss bound was not fixed in advance: an earlier version used the highest clean traced rate, which is not a lower bound, and it was changed after the data were seen.
 
 \subsection{Cost per Event and Crossovers}\label{sec:method-crossover}
 % Source: analysis/crossover.py docstring (rules and the post-hoc paragraph).

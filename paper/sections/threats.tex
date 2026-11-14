@@ -51,8 +51,10 @@ Each workload has its own rate ladder and unit, so a level such as E3 is not the
 ``eBPF'' means BCC only; event loss differs widely between eBPF libraries running the same tool~\cite[Section~3.1, p.~33]{machado2025snowflakes}.
 ``The collector'' means scraper mode only; push mode over OTLP, whose cost would grow with the rate, is not measured.
 
-The load generator has its own cores here, for the reason in Section~\ref{sec:disc-lessons}.
-An earlier nginx-only pilot on another machine showed biases in both directions; those data are not analysed in this paper, and we draw no quantitative claim from them.
+Sharing cores adds contention to the traced arm only.
+Its effect on latency need not have the same sign for every mechanism, so a co-located cell is neither an upper nor a lower bound.
+We therefore give the generator its own cores (Section~\ref{sec:disc-lessons}).
+An earlier nginx-only setup on another machine used shared cores; it is not analysed in this paper, and no claim here rests on it.
 
 \subsection{Construct Validity}\label{sec:threats-construct}
 \emph{Scope} is not the same change for each mechanism (Table~\ref{tab:mechanisms}, Section~\ref{sec:bg-scope}), so we compare mechanisms only within a scope.

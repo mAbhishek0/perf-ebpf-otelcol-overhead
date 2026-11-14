@@ -66,11 +66,10 @@ That kind of tracing has been studied separately~\cite{nou2025tracing}; we did n
 \subsection{Measurement Lessons}\label{sec:disc-lessons}
 
 \emph{Do not co-locate the load generator with the tracer.}
-If they share cores, the traced arm gets extra contention that the untraced arm does not.
-How that contention moves latency depends on the mechanism, so its sign cannot be known in advance.
-A co-located cell is therefore neither an upper nor a lower bound.
-An earlier nginx-only pilot on another machine showed biases in both directions; those data are not analysed in this paper, and we draw no quantitative claim from them.
-This is why Platform L gives the generator its own cores (Section~\ref{sec:method-testbed}).
+Sharing cores adds contention to the traced arm only.
+Its effect on latency need not have the same sign for every mechanism, so a co-located cell is neither an upper nor a lower bound.
+We therefore give the generator its own cores (Section~\ref{sec:method-testbed}).
+An earlier nginx-only setup on another machine used shared cores; it is not analysed in this paper, and no claim here rests on it.
 
 \emph{One block of six traced runs is too few for a 96-test correction.}
 With six runs the smallest Wilcoxon p is \NUM{wilcoxonMinP}.

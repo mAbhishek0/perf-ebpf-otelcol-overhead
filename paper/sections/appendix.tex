@@ -76,7 +76,7 @@ Run these from the repository root, in WSL or Linux.
 They need Python 3.14.4 and its standard library; \nolinkurl{figures.py} also needs matplotlib. % lint: ok (environment versions)
 We used Ubuntu 26.04 in WSL and its apt packages: Python 3.14.4 from \texttt{python3}, and matplotlib 3.10.7+dfsg1 from \texttt{python3-matplotlib}. % lint: ok (environment versions)
 Each script writes a header with the harness commit, the Python version and the sha256 of every input.
-The committed outputs were generated at commit \texttt{cbe28699}, the commit named in their headers; later commits change only the paper text and the docs. % lint: ok (commit hash)
+The committed outputs were generated at commit \texttt{79c3dee0}, the commit named in their headers; later commits change only the paper text and the docs. % lint: ok (commit hash)
 With \texttt{-{}-check}, it recomputes its outputs and fails if they differ from the committed ones.
 The check ignores only the harness-commit line, so it fails under another Python version.
 The one exception is the figures' check: it also ignores the matplotlib version, so a pip install of the same matplotlib passes it.

@@ -42,7 +42,7 @@ On nginx it adds \NUM{nginxEbpfNarrowAddedLo} to \NUM{nginxEbpfNarrowAddedHi} co
 In wide scope, eBPF raises nginx's workload CPU less than perf does: by \NUM{nginxEbpfWideCpuEffectMin} to \NUM{nginxEbpfWideCpuEffectMax}\,\% under eBPF and \NUM{nginxPerfWideCpuEffectMin} to \NUM{nginxPerfWideCpuEffectMax}\,\% under perf.
 This is a comparison of estimates, not a tested difference, and eBPF's added CPU is a lower bound.
 eBPF does not reliably cost less latency: on nginx its p999 rises by \NUM{nginxEbpfWidePNineNineNineEffectMin} to \NUM{nginxEbpfWidePNineNineNineEffectMax}\,\% at every level, against \NUM{nginxPerfWidePNineNineNineEffectMin} to \NUM{nginxPerfWidePNineNineNineEffectMax}\,\% at \NUM{nginxPerfWidePNineNineNineEffectLevels} for perf (Section~\ref{sec:disc-ebpf}).
-\item \emph{Two measurement lessons.} First, a load generator that shares cores with the tracer adds contention to the traced arm only, and its sign depends on the mechanism, so a co-located cell is neither an upper nor a lower bound; we state this as an argument, not as a measured result.
+\item \emph{Two measurement lessons.} First, a load generator that shares cores with the tracer adds contention to the traced arm only, and its sign may differ between mechanisms, so a co-located cell is neither an upper nor a lower bound; we state this as an argument, not as a measured result.
 Second, one block of six traced runs is too few for a 96-test correction: the smallest Wilcoxon p is \NUM{wilcoxonMinP}, and a rejection needs at least \NUM{wilcoxonNeedAtMin} tests at that p.
 So the planned test is null by construction for nginx and fio; for redis the effects are large enough that it rejects.
 Two blocks give the test enough resolution (Section~\ref{sec:disc-lessons}).

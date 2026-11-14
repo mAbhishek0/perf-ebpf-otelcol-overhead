@@ -6,7 +6,7 @@ Wide tracing raised nginx's workload CPU by \NUM{nginxPerfWideCpuEffectMin} to \
 On redis and fio, tracing cut capacity only where its cost landed on the bottleneck.
 redis, with one command thread, lost \NUM{redisPerfCapLossMinPct}\,\% of its capacity under perf and \NUM{redisEbpfCapLossMinPct}\,\% under eBPF (lower bounds).
 fio, limited by its drive, showed no loss detectable at the step of the rate grid.
-nginx also lost capacity, but we did not study what limits it.
+nginx also lost capacity under both mechanisms, but eBPF's loss rests on one failed run, and we did not study what limits nginx.
 In narrow scope, eBPF's cost is modest, but it is not the cheapest: perf narrow adds less CPU.
 In wide scope, eBPF adds less CPU than perf but not reliably less tail latency: on nginx its p999 rose by \NUM{nginxEbpfWidePNineNineNineEffectMin} to \NUM{nginxEbpfWidePNineNineNineEffectMax}\,\% at every level.
 These comparisons are of estimates, not tested differences.
