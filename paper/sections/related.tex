@@ -14,7 +14,6 @@ We cite those for their topic, not for their numbers, and we say so where it mat
 eBPF descends from the BSD Packet Filter, which dropped unwanted packets inside the kernel so that they were never copied to user space~\cite{mccanne1993bpf}.
 That idea, filtering where the event happens, is the reason eBPF is expected to be cheap.
 BCC documents the probe types, maps and perf buffer that our eBPF mechanism uses~\cite{bccrefguide}; Section~\ref{sec:background} explains them.
-We found no paper in this group that measures the cost of such filtering on a running service.
 
 \emph{eBPF overhead studies.}
 Volpert et al.\ measured how much eBPF (through bpftrace) and SystemTap slow down the \texttt{open} and \texttt{mmap} system calls, for five probe types~\cite{volpert2025quantification}.
@@ -25,7 +24,8 @@ Their benchmark is a fixed-time loop of system calls, not a service under load.
 Machado et al.\ built three tracing tools on each of five eBPF libraries, BCC among them, and ran them under fio~\cite{machado2025snowflakes}.
 Event loss differed widely between libraries.
 In the read-only workload with their \texttt{rw-tracer} tool, BCC captured 47.45\,\% of events and bpftrace 13.64\,\%, while libbpf captured all of them~\cite[Section~3.1, p.~33]{machado2025snowflakes}. % lint: ok (cited literature value, not our result)
-With larger payloads, every library captured under 1\,\% of events in the read-only case, and CPU use rose by 1.79 to 2.35 times~\cite[Section~3.1, p.~33]{machado2025snowflakes}. % lint: ok (cited literature value, not our result)
+With 4\,KiB payloads (\texttt{rw-tracer-all}), every library captured under 1\,\% of events in the read-only case~\cite[Section~3.1, p.~33]{machado2025snowflakes}. % lint: ok (cited literature value, not our result)
+In the read-only workload, CPU use rose 1.79 to 2.35 times for both tools~\cite[Section~3.1, p.~33]{machado2025snowflakes}. % lint: ok (cited literature value, not our result)
 This is the closest evidence that the library, not only the mechanism, decides how many events are lost; it is why our eBPF results speak for BCC only.
 Naas et al.\ split the overhead of eBPF I/O tracing into the stages of its pipeline on the storage path~\cite{naas2026cheops}; we have read only its abstract.
 It is the closest paper to our fio results.
@@ -34,14 +34,14 @@ That topic bears on our narrow scope, whose eBPF probes filter after they fire (
 Domaschka et al.\ compared eBPF-based tracing of PostgreSQL and MySQL with the databases' own built-in tracing~\cite{domaschka2023ebpf} (abstract only).
 Rezvani et al.\ used eBPF system-call tracing to estimate request-level metrics of latency-sensitive services~\cite{rezvani2024ispass}.
 They describe its overhead as low, but the preprint we read does not yet show that measurement, so we do not quote it.
-In these papers, eBPF is either the only mechanism or is compared with other kernel tracers on a synthetic loop.
-None measures perf, eBPF and a collector side by side on several services at several rates.
+In these papers, eBPF is either the only mechanism or is compared with other tracers, without varying the load on a service.
+Of the papers we found, none measures perf, eBPF and a collector side by side on several services at several rates.
 
 \emph{perf, ftrace and tracer comparisons.}
 Gebai and Dagenais surveyed kernel and user-space tracers and measured the cost of one tracepoint hit for LTTng, ftrace, perf, eBPF, SystemTap and others~\cite{gebai2018survey}.
-Their numbers, which Section~\ref{sec:bg-ebpf} quotes, put perf and eBPF close to each other per event~\cite[Table~3]{gebai2018survey}.
+Their numbers, which Section~\ref{sec:bg-ebpf} quotes, put perf and eBPF within about 20\,ns of each other per event~\cite[Table~3]{gebai2018survey}. % lint: ok (cited literature value, not our result)
 They state that they focus on the cost of single tracepoints rather than the impact on general workloads~\cite[Section~6.1, p.~26:15]{gebai2018survey}.
-Their test machine and kernel are from 2018.
+They measured on Linux 4.5 (4.7 for eBPF), years older than our kernel.
 Volpert et al.\ also compare tracers, with ftrace as a reference~\cite{volpert2025quantification}.
 Both studies give cost per event, in isolation.
 Our question is the next step: what that cost becomes on a service, at a given rate, in workload CPU, tail latency and capacity.
@@ -68,9 +68,7 @@ We report effects with confidence intervals and a noise floor, and we never read
 \emph{The gap.}
 Table~\ref{tab:gap} compares the closest papers with this study.
 Earlier work measures one mechanism family, or one workload, or cost per event without a workload.
-None that we found combines a system profiler, an eBPF toolkit and a collector on the same harness.
-None measures the same mechanisms across a rate ladder on three services, together with capacity loss and drop rate.
-None repeats each cell in independent blocks with exact tests.
+Of the papers we found, none combines a system profiler, an eBPF toolkit and a collector on the same harness, measures them across a rate ladder on three services with capacity loss and drop rate, or repeats each cell in independent blocks with exact tests.
 Our study is still narrow in its own ways: one laptop, BCC only, and the collector in scraper mode only (Section~\ref{sec:threats}).
 
 \begin{table*}[t]
