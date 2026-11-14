@@ -5,9 +5,9 @@
 \emph{RQ1:} wide scope costs the most CPU.
 perf wide raised workload CPU at every level on every workload, and eBPF wide less so (a comparison of estimates).
 The collector's tracer CPU did not change with the rate.
-\emph{RQ2:} latency rose where wide tracing runs on the request path, notably on nginx under eBPF and on redis under perf and eBPF; eBPF narrow raised redis's p99 at the higher levels, where its p999 effects change sign.
+\emph{RQ2:} latency rose where wide tracing runs on the request path, notably on nginx under eBPF and on redis under perf and eBPF; eBPF narrow raised redis's p99 at the higher levels, and its p999 fell at the highest.
 \emph{RQ3:} tracing cut capacity only at the bottleneck: redis lost \NUM{redisPerfCapLossPct}\,\% under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF (lower bounds), and fio lost none at the step of the rate grid.
-Only perf on nginx showed a real drop onset in the capacity test, at \NUM{nginxPerfDropOnset} req/s; eBPF wide lost a few events at every rate on fio and redis, from rare kernel submit failures.
+Only perf on nginx showed a real drop onset in the capacity test, at \NUM{nginxPerfDropOnset} req/s; eBPF wide lost a few events in the main matrices on fio and redis (at most \NUM{fioEbpfWideDropMaxPct}\,\%), on fio at every rate from rare kernel submit failures; this is not an onset.
 \emph{RQ4:} perf narrow was nearly free; eBPF narrow saved less, because its probes filter after they fire.
 \emph{RQ5:} eBPF narrow passes the 5\,\% threshold at the lowest tested rate, and no pair of mechanisms changes order within the tested rates (descriptive, with post hoc reporting rules). % lint: ok (design rule: threshold)
 eBPF's claim holds as ``less CPU than perf in wide scope''.
@@ -19,9 +19,9 @@ eBPF means BCC only, and the collector means scraper mode only, whose cost does 
 Some of eBPF's probe time is charged to neither workload nor tracer CPU, so its added CPU is a lower bound.
 Some design rules were set after a pilot (Section~\ref{sec:threats}).
 
-Five extensions would test how far these results reach.
+Future work has five parts.
 A push-mode collector arm over OTLP would add a cost that grows with the rate.
 bpftrace and other eBPF libraries would show whether the library matters.
-Runs with SMT on would show the effect of shared cores.
+SMT-on runs would show the effect of shared cores.
 A run with the kernel's BPF run-time statistics on in both arms would measure eBPF's in-kernel time.
 A second platform, with the generator on its own cores, would test whether the results hold on other hardware.
