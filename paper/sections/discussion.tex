@@ -1,6 +1,6 @@
 \section{Discussion and Guidance}\label{sec:discussion}
 % Builds on Section~\ref{sec:results}; every number is a macro from paper/generated/numbers.tex.
-% Platform S is mentioned only qualitatively: its raw data is not in this repository.
+% Platform S is mentioned only as motivation: its data are not in this repository, and no claim rests on them.
 
 This section turns the results into advice.
 All of it comes from one laptop and three workloads.
@@ -9,48 +9,50 @@ Each rule below holds for what we measured; we do not claim it holds elsewhere.
 \subsection{Cost Becomes Throughput Loss at the Bottleneck}\label{sec:disc-bottleneck}
 In our three workloads, tracing cost turned into lost throughput only where it landed on the resource that limits the workload.
 redis runs its commands on one thread.
-Untraced, redis uses \NUM{redisPerfWideUntracedCpuHi} cores at the top level.
-Wide tracing raises redis's CPU by up to \NUM{redisPerfWideCpuEffectMax}\,\% under perf and \NUM{redisEbpfWideCpuEffectMax}\,\% under eBPF.
+Untraced, redis uses \NUM{redisPerfWideUntracedCpuHi} cores at E4.
+Wide tracing raises redis's CPU by \NUM{redisPerfWideCpuEffectMin} to \NUM{redisPerfWideCpuEffectMax}\,\% under perf and \NUM{redisEbpfWideCpuEffectMin} to \NUM{redisEbpfWideCpuEffectMax}\,\% under eBPF.
+We measure CPU per control group, not per thread, so we cannot show where on the thread the time goes.
 Because one thread does the work, we read the extra time as coming out of that thread's headroom.
 redis lost \NUM{redisPerfCapLossPct}\,\% of its capacity under perf and \NUM{redisEbpfCapLossPct}\,\% under eBPF; both are lower bounds.
 fio is the opposite case.
-In the main matrix perf wide adds up to \NUM{fioPerfWideAddedHi} cores, but the drive limits both arms at \NUM{fioPerfCapUntraced} IOPS, so fio lost no capacity at the step of the rate grid.
-nginx lost \NUM{nginxPerfCapLossPct}\,\% under both mechanisms (the eBPF value rests on one failed run); we did not study which resource limits it.
+In the main matrix perf wide adds up to \NUM{fioPerfWideAddedHi} cores, but the drive limits untraced and traced runs alike at \NUM{fioPerfCapUntraced} IOPS, so fio lost no capacity at the step of the rate grid.
+nginx lost \NUM{nginxPerfCapLossPct}\,\% under both mechanisms; we did not study which resource limits it.
+eBPF's value is uncertain: it rests on one failed run, and the eBPF arm was clean again at \NUM{nginxEbpfCapCleanAbove} req/s.
 
-The lesson for a reader is to ask where the tracing cost lands, not only how large it is.
-On a CPU-bound, single-threaded service, a cost that looks moderate in cores can remove most of the headroom.
-On a service limited by a device, the same cost may show only as CPU and tail latency.
+So ask where the tracing cost lands, not only how large it is.
+On redis, a cost that looks moderate in cores removed most of the headroom.
 
 \subsection{When eBPF's Low-Overhead Claim Holds}\label{sec:disc-ebpf}
 The common claim is that eBPF tracing is cheap.
 On this laptop and these workloads, the answer depends on scope and on the metric.
 \begin{itemize}
 \item \textbf{Narrow scope.} eBPF's cost is modest in absolute terms: on nginx it adds \NUM{nginxEbpfNarrowAddedLo} to \NUM{nginxEbpfNarrowAddedHi} cores, with no detected p99 or p999 effect on nginx or fio.
-But it is not the cheapest choice. perf narrow adds only \NUM{nginxPerfNarrowAddedLo} to \NUM{nginxPerfNarrowAddedHi} cores on nginx, and eBPF narrow passes the 5\,\% threshold at the lowest tested rate on every workload. % lint: ok (design rule: threshold)
+But it is not the cheapest choice. perf narrow adds only \NUM{nginxPerfNarrowAddedLo} to \NUM{nginxPerfNarrowAddedHi} cores on nginx (a comparison of estimates), and eBPF narrow passes the 5\,\% threshold at the lowest tested rate on every workload. % lint: ok (design rule: threshold)
 On redis it also raises p99, by \NUM{redisEbpfNarrowPNinetyNineEffectMin} to \NUM{redisEbpfNarrowPNinetyNineEffectMax}\,\% at \NUM{redisEbpfNarrowPNinetyNineEffectLevels}.
 \item \textbf{Wide scope, CPU.} eBPF adds less CPU than perf on every workload, for example \NUM{nginxEbpfWideCrossPerOneZeroZeroZero} against \NUM{nginxPerfWideCrossPerOneZeroZeroZero} cores per 1000 req/s on nginx. % lint: ok (unit of the cost-per-rate column)
-This is a comparison of estimates, not a tested difference, and eBPF's CPU is a lower bound (Section~\ref{sec:method-metrics}).
+This is a comparison of estimates, not a tested difference.
+eBPF's CPU is also a lower bound (Section~\ref{sec:method-metrics}), so the true gap may be smaller than shown.
 \item \textbf{Wide scope, latency.} eBPF is not reliably better.
 On nginx its tail rises more than perf's: p999 by \NUM{nginxEbpfWidePNineNineNineEffectMin} to \NUM{nginxEbpfWidePNineNineNineEffectMax}\,\% at every level, against \NUM{nginxPerfWidePNineNineNineEffectMin} to \NUM{nginxPerfWidePNineNineNineEffectMax}\,\% at \NUM{nginxPerfWidePNineNineNineEffectLevels} for perf.
 On redis and fio, perf's tail effects are the larger ones.
 Again these are separate estimates, not a tested difference.
 \item \textbf{Rate.} Cost grows with the event rate.
 Where a line fits, added CPU is a fixed cost plus the event rate times a cost per event (Table~\ref{tab:crossover}).
-A cheap probe on a busy path is therefore not cheap for the workload.
 \end{itemize}
 So, in our data, eBPF's claim holds best as ``less CPU than perf in wide scope''.
-It does not hold as ``negligible'', and it does not hold for tail latency.
-We found no rate within the tested range where the order of the mechanisms changes.
+It does not hold as ``negligible''.
+For tail latency it does not hold reliably: on nginx eBPF's tail effects were the larger ones.
+We found no rate within the tested range where the order of the mechanisms changes (descriptive, from Table~\ref{tab:crossover}).
 
 \subsection{Scope: Filter Early}\label{sec:disc-scope}
 For perf, scope sets most of the cost.
 On nginx, perf wide adds \NUM{nginxPerfWideAddedLo} to \NUM{nginxPerfWideAddedHi} cores, against \NUM{nginxPerfNarrowAddedLo} to \NUM{nginxPerfNarrowAddedHi} in narrow scope.
-The saving depends on where the filter acts.
 perf filters when it attaches, so events outside the workload are never recorded.
-Our eBPF narrow probes filter inside the probe, after it fires, and the nginx kprobes fire on every CPU, so narrow scope saves less.
+For eBPF, narrow scope saves less.
+We think this is because our eBPF narrow probes filter inside the probe, after it fires, and the nginx kprobes fire on every CPU.
 fio shows the limit of a coarse filter: the disk filter traces nearly every I/O, so eBPF narrow costs almost as much as wide.
 Our advice is to filter as early as the mechanism allows, by process if possible.
-Wide scope traces everything on the CPUs, so its cost grows with all activity there, not only the service of interest.
+Wide scope traces everything on the CPUs, so we expect its cost to grow with all activity there, not only the service of interest; we did not vary background load to test this.
 
 \subsection{The Collector}\label{sec:disc-collector}
 In scraper mode the collector's cost is small and flat.
@@ -61,23 +63,23 @@ In push mode over OTLP, the application sends a record per request, so the cost 
 That kind of tracing has been studied separately~\cite{nou2025tracing}; we did not measure it.
 
 \subsection{Measurement Lessons}\label{sec:disc-lessons}
-Three lessons concern how to measure tracing cost.
 
 \emph{Do not co-locate the load generator with the tracer.}
-In an earlier setup on Platform S, a 192-core server, we ran nginx only, with the load generator sharing cores with the tracer. % lint: ok (hardware description)
-That sharing biased tail latency, and the direction depended on the mechanism: it inflated perf's tail and deflated eBPF's.
-So a co-located cell is not an upper or a lower bound.
-Those data are not part of this paper's artifact, so we state the finding only in words; it is why Platform L gives the generator its own cores (Section~\ref{sec:method-testbed}).
+If they share cores, the traced arm gets extra contention that the untraced arm does not.
+How that contention moves latency depends on the mechanism, so its sign cannot be known in advance.
+A co-located cell is therefore neither an upper nor a lower bound.
+An earlier nginx-only pilot on another machine showed biases in both directions; those data are not part of this artifact, and we draw no quantitative claim from them.
+This is why Platform L gives the generator its own cores (Section~\ref{sec:method-testbed}).
 
 \emph{One block of six traced runs is too few for a 96-test correction.}
-With six runs the smallest Wilcoxon p is \NUM{wilcoxonMinP}, and BH needs at least \NUM{wilcoxonNeedAtMin} tests at that value to reject any.
-For nginx and fio fewer reach it in both blocks, so the planned test is null by construction there.
+With six runs the smallest Wilcoxon p is \NUM{wilcoxonMinP}.
+The planned test cannot reject unless at least \NUM{wilcoxonNeedAtMin} of 96 tests reach that minimum p; for nginx and fio too few did, in both blocks.
 For redis the effects are large enough that \NUM{redisBlockOneWilcoxonAtmin} and \NUM{redisBlockTwoWilcoxonAtmin} tests reach it, and all are rejected.
 Pooling two independent blocks gives the test enough resolution, and the second session checks that an effect is not tied to one session.
-The nginx perf wide E4 transient (Section~\ref{sec:res-latency}) shows why a sensitivity check beside the pre-registered result is worth keeping.
 
 \emph{Fix the criteria before the data, and say when they were not.}
 The two-block test was chosen after the nginx block-1 Wilcoxon result, though before any two-block statistic.
 For fio and redis, its scripts were written after each block's mean ratios had been read.
 Two reporting rules for the cost-per-event fits were chosen after seeing the first outputs: $R^2\ge 0.9$ with a positive slope, and ``within noise'' below 0.05 cores. % lint: ok (design rule, post hoc)
 They are post hoc, and we label them so.
+Other design changes made after a pilot, such as redis's single load-generator thread, keeping redis's second-level runs and fio's drift rule, are listed in Section~\ref{sec:threats}.
