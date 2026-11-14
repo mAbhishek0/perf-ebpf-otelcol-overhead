@@ -22,7 +22,9 @@ Rules for the values (decided with the user, 2026-11-14):
     not above zero or is undefined (a loss is then not detectable, which is not the same as zero), and
     ...CapLossMinText is the full sentence from capacity_report.loss_text. ...CapGridStep is the grid step
     at the traced failure. ...CapPlateauLo/Hi are descriptive only: the lowest and highest throughput a
-    traced run served above the traced capacity, rounded to 100.
+    traced run served above the traced capacity, rounded outward to 100 (lower end down, upper end up).
+    The table calls this column "traced throughput above capacity": for redis it is a plateau, for
+    nginx it is not (the traced arms mostly kept up, and eBPF was clean again at 50000 req/s).
   * The ...EffectMin and ...EffectMax macros are the smallest and largest two-block estimates (% change)
     over the levels whose verdict is "effect" (q < 0.05 and at least the noise floor; the verdict is
     set in analysis/twoblock_stats.py and analysis/nginx_stats.py). Levels without an effect do not
@@ -49,6 +51,7 @@ Rules for the values (decided with the user, 2026-11-14):
 import argparse
 import csv
 import functools
+import math
 import os
 import re
 import statistics
@@ -142,8 +145,11 @@ def cap_values(res):
     return un, tr, ("NA" if pct is None or pct <= 0 else f"{GEQ}{pct:.0f}")
 
 
-def round100(x):
-    return str(int(round(x / 100) * 100))
+def round_out(lo, hi):
+    """A descriptive range rounded outward to 100: the lower end down, the upper end up, so the printed
+    range always contains every run (2026-11-14, last fix round; rounding to nearest put 23731 req/s
+    outside "22800 to 23700")."""
+    return str(int(math.floor(lo / 100) * 100)), str(int(math.ceil(hi / 100) * 100))
 
 
 def wilcoxon_reading(at, rej, need):
@@ -307,10 +313,11 @@ def numbers():
                          csrc + " (capacity_report.loss_text)"))
             out_.append((macro_name(wl, mech, "cap", "grid", "step"), "NA" if step is None else str(step),
                          csrc + " (fail_b - cap_b)"))
-            out_.append((macro_name(wl, mech, "cap", "plateau", "lo"), "NA" if plat is None else round100(plat[0]),
-                         csrc + " (plateau_b: min throughput of traced runs above cap_b, rounded to 100; descriptive)"))
-            out_.append((macro_name(wl, mech, "cap", "plateau", "hi"), "NA" if plat is None else round100(plat[1]),
-                         csrc + " (plateau_b: max throughput of traced runs above cap_b, rounded to 100; descriptive)"))
+            plo, phi = ("NA", "NA") if plat is None else round_out(*plat)
+            out_.append((macro_name(wl, mech, "cap", "plateau", "lo"), plo,
+                         csrc + " (plateau_b: min throughput of traced runs above cap_b, rounded down to 100; descriptive)"))
+            out_.append((macro_name(wl, mech, "cap", "plateau", "hi"), phi,
+                         csrc + " (plateau_b: max throughput of traced runs above cap_b, rounded up to 100; descriptive)"))
             out_.append((macro_name(wl, mech, "drop", "onset"), tex_escape(st.onset_text(res, cap.WORKLOADS[wl][2])),
                          csrc + " (summary_table.onset_text)"))
             stray = res["cap_b"][2]
@@ -431,7 +438,7 @@ def table_overhead():
 def table_capacity():
     lines = [r"\begin{tabular}{lllllll}", r"\toprule",
              r"Workload & Mechanism & Untraced capacity & Traced capacity & Loss, lower bound (\%) "
-             r"& Traced plateau & Drop onset \\", r"\midrule"]
+             r"& Traced throughput above capacity & Drop onset \\", r"\midrule"]
     for wl in WLS:
         unit = cap.WORKLOADS[wl][2]
         for mech, res in capacity(wl).items():
@@ -440,7 +447,7 @@ def table_capacity():
             if loss == "NA" and pct is not None:
                 loss = f"none detectable (step {step})"
             plat = res["plateau_b"]
-            pl = "NA" if plat is None else f"{round100(plat[0])}--{round100(plat[1])}"
+            pl = "NA" if plat is None else "--".join(round_out(*plat))
             lines.append(f"{wl} ({unit}) & {NAME[mech]} & {un} & {tr} & {loss} & {pl} "
                          f"& {tex_escape(st.onset_text(res, unit))} " + r"\\")
     lines += [r"\bottomrule", r"\end{tabular}"]

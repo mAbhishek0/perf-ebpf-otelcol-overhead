@@ -185,10 +185,11 @@ def table2(inputs):
            "Clean: bracket ok, 0 errors, throughput ≥ 99 % of target, p99 < 10 × the untraced p99 at "
            "the lowest rate. The grid only brackets each capacity C: highest clean rate <= C < first "
            "failing rate (\">=\": clean at every tested rate, open above). Throughput loss is a lower "
-           "bound: (untraced capacity − first failing traced rate) ÷ untraced capacity. The plateau is "
-           "descriptive: the throughput the traced runs served at rates above their capacity.",
+           "bound: (untraced capacity − first failing traced rate) ÷ untraced capacity. Traced throughput "
+           "above capacity is descriptive: the throughput the traced runs served at rates above their capacity "
+           "(a plateau for redis, not for nginx).",
            "",
-           "| workload | mechanism | tested rates | untraced capacity | traced capacity | throughput loss | traced plateau | drop onset |",
+           "| workload | mechanism | tested rates | untraced capacity | traced capacity | throughput loss | traced throughput above capacity | drop onset |",
            "|---|---|---|---|---|---|---|---|"]
     for wl in WORKLOADS:
         cap.WL, cap.UNIT = wl, cap.WORKLOADS[wl][2]

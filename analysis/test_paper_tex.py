@@ -41,8 +41,12 @@ class T(unittest.TestCase):
         self.assertEqual(v["redisPerfCapUntracedRange"], r"$\geq$50000")
         self.assertEqual(v["redisPerfCapTracedRange"], "$[20000, 25000)$")
         self.assertEqual((v["redisPerfCapTracedLo"], v["redisPerfCapTracedFirstFail"]), ("20000", "25000"))
-        self.assertEqual((v["redisPerfCapPlateauLo"], v["redisPerfCapPlateauHi"]), ("22800", "23700"))
-        self.assertEqual((v["redisEbpfCapPlateauLo"], v["redisEbpfCapPlateauHi"]), ("30600", "30800"))
+        # rounded outward, so every run lies inside: runs served 22811.73-23731.03 and 30600.69-30824.78 req/s
+        self.assertEqual((v["redisPerfCapPlateauLo"], v["redisPerfCapPlateauHi"]), ("22800", "23800"))
+        self.assertEqual((v["redisEbpfCapPlateauLo"], v["redisEbpfCapPlateauHi"]), ("30600", "30900"))
+        self.assertEqual(p.round_out(22811.73, 23731.03), ("22800", "23800"))
+        self.assertEqual(p.round_out(30600.0, 30800.0), ("30600", "30800"))  # exact hundreds stay
+        self.assertIn("Traced throughput above capacity", p.table_capacity())
         # fio: both arms fail at 42000, so no loss is detectable at the grid step; never "0"
         self.assertEqual(v["fioPerfCapLossMinPct"], "NA")
         self.assertEqual(v["fioPerfCapGridStep"], "2000")
