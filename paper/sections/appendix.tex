@@ -1,2 +1,146 @@
-\section{Reproducibility and Per-Cell Results}\label{sec:appendix}
-% Commands, versions, per-cell tables.
+\appendix[Reproducibility and Per-Cell Results]\label{sec:appendix}
+% IEEEtran: one appendix takes its title as \appendix's optional argument; a \section here would be
+% ignored with a warning. Subsections are allowed.
+% Sources: analysis/results/L_setup.md and paper/generated/table_setup.tex (analysis/paper_tex.py),
+% README.md ("The machine", "Workload-specific notes", "Running the scripts"), common/mech/collector.env,
+% <pair>/collector/scripts/otelcol_scraper_{narrow,wide}.yaml.template,
+% nginx-wrk2/{perf,ebpf}/results/PROVENANCE.md, .gitignore, the usage lines of every analysis/*.py,
+% the docstrings of analysis/{nginx_stats,twoblock_stats}.py, README timelines 28, 33 and 67,
+% paper/notes/moved-from-method.md ("For the Appendix").
+
+\subsection{Setup}\label{sec:app-setup}
+% Source: analysis/results/L_setup.md, through analysis/paper_tex.py table_setup().
+Table~\ref{tab:setup} lists the host and tool versions.
+They are read from the provenance files that the harness writes at the start of every session.
+The CPU layout, the buffer sizes and the rate levels are not in these files; they are in Section~\ref{sec:method}.
+The full key list is in \nolinkurl{analysis/results/L_setup.md}.
+
+\begin{table*}[tp]
+\centering
+\caption{Host and tool versions, from the 23 provenance files of the main matrices (both blocks) and the capacity tests. Files: how many of them record the key; the fio keys are recorded only in fio sessions and the redis keys only in redis sessions. No key has more than one value. A sha256 is cut to its first 12 hex digits.} % lint: ok (count of files)
+\label{tab:setup}
+\footnotesize
+\input{generated/table_setup}
+\end{table*}
+
+% Source: README.md "The machine".
+Three hardware facts are not in the provenance files.
+The laptop is an ASUS ROG Strix G513IH.
+It has two 8\,GB DDR4-3200 modules in dual channel. % lint: ok (hardware description)
+The drive is a QLC NVMe drive with an SLC write cache.
+% Source: README.md "Workload-specific notes".
+The kernel's security mitigations stay at their defaults: retbleed, SRSO, Spectre v2 retpolines and vmscape IBPB are active.
+They raise the cost of each system call, which is what tracers add to.
+% Source: common/mech/collector.env, the collector YAML templates.
+The collector batches its metric points (batch size 512) and passes them to a \texttt{debug} exporter with a sending queue of 512 points. % lint: ok (configuration)
+The exporter discards them, so the collector's CPU covers receiving, scraping and batching, but not sending.
+
+% Source: nginx-wrk2/{perf,ebpf}/results/PROVENANCE.md, analysis/setup_table.py docstring.
+Two sessions have no provenance file: block 1 of nginx under perf and under eBPF.
+They ran before the harness wrote these files.
+Their setup is reconstructed in \nolinkurl{nginx-wrk2/perf/results/PROVENANCE.md} and its eBPF twin, from the logs and the git history.
+The kernel version comes from each run's own metadata; the tool versions (perf or BCC) and the nginx image were checked by the harness at start.
+The harness commit is inferred from push times.
+The wrk2 checksum and whether the checkout had local edits are not recoverable.
+
+\subsection{When Each Rule Was Fixed}\label{sec:app-timing}
+% Source: docstrings of analysis/nginx_stats.py and analysis/twoblock_stats.py; README timelines 28, 33, 67.
+The two-block protocol was fixed on 2026-11-08, before any fio or redis data.
+For nginx, its details were fixed after perf's block 2 had been checked for run health.
+That was before the eBPF and collector block-2 data, and before any two-block statistic.
+The fio and redis two-block scripts were written on 2026-11-13.
+By then both blocks existed and their per-block mean ratios had been read, but no two-block statistic had been computed.
+
+\subsection{How to Rerun}\label{sec:app-rerun}
+% Sources: .gitignore; git ls-files; usage lines of analysis/*.py; analysis/outputs.py (header, write_or_check).
+To get the code and data, check out the tag \texttt{course-v1}.
+\begin{scriptsize}
+\begin{verbatim}
+git clone \
+  https://github.com/mAbhishek0/perf-ebpf-otelcol-overhead
+cd perf-ebpf-otelcol-overhead
+git checkout course-v1
+\end{verbatim}
+\end{scriptsize}
+
+\emph{Data.}
+Each run is one row of a committed CSV file.
+There is one file per workload, mechanism and block, in the folders \nolinkurl{results/} (block 1) and \nolinkurl{results-block2/} (block 2), and one per capacity test, in \nolinkurl{capacity/}.
+These CSV files are the raw data the analysis reads.
+Each run's small files are committed too, in a \nolinkurl{raw/} folder beside its CSV; some scripts read from there (the drift verdicts and fio's own report).
+The bulky per-run files are not in the repository: perf's \nolinkurl{perf.data}, the per-sample time series, the trace logs and the host state (see \nolinkurl{.gitignore}).
+No analysis script reads them.
+
+\emph{Analysis.}
+Run these from the repository root, in WSL or Linux, with Python 3.14.4 (standard library only; \nolinkurl{figures.py} also needs matplotlib).
+Each script writes a header with the harness commit, the Python version and the sha256 of every input.
+With \texttt{-{}-check}, it recomputes its outputs and fails if they differ from the committed ones.
+Only the harness-commit line is ignored, so the check also fails under another Python version.
+\nolinkurl{redis_levels.py} has no check mode; rerun it and confirm that \texttt{git diff} shows no change.
+\begin{scriptsize}
+\begin{verbatim}
+python3 -I analysis/nginx_stats.py --check
+python3 -I analysis/redis_levels.py && git diff --exit-code
+python3 -I analysis/twoblock_stats.py \
+    --workload fio --check
+python3 -I analysis/twoblock_stats.py \
+    --workload redis --check
+python3 -I analysis/wilcoxon_blocks.py --check
+python3 -I analysis/capacity_report.py \
+    --workload nginx --check
+python3 -I analysis/capacity_report.py \
+    --workload fio --check
+python3 -I analysis/capacity_report.py \
+    --workload redis --check
+python3 -I analysis/absolute_table.py --check
+python3 -I analysis/crossover.py --check
+python3 -I analysis/summary_table.py --check
+python3 -I analysis/drift_table.py --check
+python3 -I analysis/fio_gate_check.py --check
+python3 -I analysis/setup_table.py --check
+python3 -I analysis/figures.py --check
+python3 -I analysis/paper_tex.py --check
+python3 -I paper/lint_numbers.py
+\end{verbatim}
+\end{scriptsize}
+The last check refuses result numbers typed into the text: every result in this paper comes from \nolinkurl{paper/generated/}, which \nolinkurl{paper_tex.py} writes.
+The figures' check compares the plotted values, not the image bytes, which depend on the matplotlib and font versions.
+
+\emph{Paper.}
+In \nolinkurl{paper/}, run \texttt{pdflatex main}, then \texttt{bibtex main}, then \texttt{pdflatex main} twice.
+
+\emph{Measurements.}
+New data need the laptop and its host setup, as the README describes.
+This command runs block 1 of one workload and mechanism:
+\begin{scriptsize}
+\begin{verbatim}
+sudo bash run_workload.sh <workload> --mech <mechanism>
+\end{verbatim}
+\end{scriptsize}
+Adding \texttt{-{}-block 2} runs block 2.
+The option \texttt{-{}-capacity} with a list of rates runs a capacity test instead.
+
+\subsection{Per-Cell Results}\label{sec:app-cells}
+% Source: paper/generated/table_wilcoxon.tex (analysis/paper_tex.py from analysis/wilcoxon_blocks.py).
+Table~\ref{tab:wilcoxon} gives the planned single-block test, the exact Wilcoxon signed-rank test, for each workload and block.
+With six traced runs the smallest p is \NUM{wilcoxonMinP}.
+BH over 96 tests can reject only if at least \NUM{wilcoxonNeedAtMin} tests reach that p. % lint: ok (design rule: 96 tests)
+For nginx and fio too few do, in both blocks, so the test is null by construction.
+That null is a property of the design, not evidence of no overhead.
+For redis, \NUM{redisBlockOneWilcoxonAtmin} tests (block 1) and \NUM{redisBlockTwoWilcoxonAtmin} (block 2) reach it, and BH rejects \NUM{redisBlockOneWilcoxonRejected} and \NUM{redisBlockTwoWilcoxonRejected} of them.
+The two-block test (Section~\ref{sec:method-stats}) is the primary result.
+
+\begin{table*}[tp]
+\centering
+\caption{Planned single-block test: exact Wilcoxon signed-rank test of each cell's six traced runs against the mean of A1 and A2, with BH over the 96 tests of a workload and block. For nginx and fio the test is null by construction: too few tests reach the minimum p for BH to reject any, so a null here is not ``no overhead''. For redis, BH rejects every test at the minimum p.}
+\label{tab:wilcoxon}
+\footnotesize
+\input{generated/table_wilcoxon}
+\end{table*}
+
+% Sources: the files named below, all generated and checked by the commands above.
+The per-cell tables are in the repository, under \nolinkurl{analysis/results/}.
+For each workload, \nolinkurl{<workload>_L_twoblock_stats.md} gives every cell's two-block estimate, confidence interval, q value and verdict, and the matching CSV holds the same values.
+The redis sensitivity check without second-level runs is in \nolinkurl{redis_L_twoblock_sensitivity.csv}, and each redis run's latency level is in \nolinkurl{redis_L_levels.md}.
+\nolinkurl{L_absolute.md} gives the untraced absolute values and the number of requests behind each p99 and p999.
+\nolinkurl{L_summary.md} summarises every cell, \nolinkurl{<workload>_L_capacity.md} gives the capacity tests, and \nolinkurl{L_drift_summary.md} lists every bracket try.
