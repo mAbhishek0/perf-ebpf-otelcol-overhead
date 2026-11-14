@@ -1,2 +1,173 @@
 \section{Methodology}\label{sec:method}
-% Platform, workloads, A-B-A design, metrics, statistics.
+% Sources: common/config.env (layout, run structure, perf/eBPF constants),
+% common/mech/*.sh and collector.env, <pair>/{ebpf,collector}/scripts/,
+% <workload>/pilot.env, fio/fio.env, redis-memtier/redis.env,
+% analysis/results/L_setup.md, README.md ("The machine", "Plan"),
+% and the docstrings of analysis/{nginx_stats,twoblock_stats,wilcoxon_blocks,
+% capacity_report,crossover}.py.
+
+Every design rule below was fixed before the data it applies to, unless the text says otherwise.
+
+\subsection{Testbed}\label{sec:method-testbed}
+% Source: analysis/results/L_setup.md (all 23 provenance files agree) and README.md "The machine".
+All runs use one laptop, Platform L: an ASUS ROG Strix G513IH (BIOS G513IH.329) with an AMD Ryzen~7 4800H.
+It has 8 cores in two groups of four, each group sharing an L3 cache. % lint: ok (hardware description)
+It has 16\,GB of DDR4-3200 memory and an Intel SSDPEKNU512GZ NVMe drive. % lint: ok (hardware description)
+It runs Ubuntu 26.04.1 LTS with Linux 7.0.0-43-generic.
+
+Before each session the harness sets and checks the host state.
+It turns off simultaneous multithreading (SMT, two hardware threads per core).
+It turns off frequency boost, so the clock stays at or below the 2.9\,GHz base clock.
+It sets the frequency governor (the kernel policy that picks the clock) to \texttt{performance}, runs the fans at full speed, stops the desktop and background services, and requires AC power.
+Security mitigations stay at the kernel defaults.
+
+% Source: common/config.env WORKLOAD_CPUS, TRACER_CPUS, GEN_CPUS, OS_CPUS.
+With SMT off, the online CPUs are 0, 2, \ldots, 14.
+The workload runs on CPUs 0, 2, 4 and 6, the whole first L3 group.
+The tracer runs on CPUs 8 and 10.
+The load generator runs on CPUs 12 and 14, which also hold the operating system's services and interrupts.
+The generator has its own cores because, on a second machine (Platform S), sharing cores between generator and tracer biased tail latency in a direction that depended on the mechanism (Section~\ref{sec:discussion}).
+
+\subsection{Workloads and Rate Levels}\label{sec:method-workloads}
+% Sources: <workload>/pilot.env (ladders and knobs), fio/fio.env, redis-memtier/redis.env, common/config.env.
+Each workload runs at a fixed offered rate, at four levels E1--E4 that double from one to the next.
+\begin{itemize}
+\item \textbf{nginx + wrk2.} nginx 1.24 runs in a container with 4 workers and serves a static page. % lint: ok (configuration)
+wrk2, an open-loop generator (it sends at a fixed rate whatever the response time), uses 2 threads and 100 connections.
+Levels: 5000, 10000, 20000 and 40000 req/s. % lint: ok (configuration: rate ladder)
+\item \textbf{fio.} fio 3.41 issues 4\,KiB random direct reads to a 16\,GiB file, with 4 jobs and a queue depth of 32.
+Levels: 4500, 9000, 18000 and 36000 IOPS (I/O operations per second). % lint: ok (configuration: rate ladder)
+Each cell starts with \texttt{fstrim} and an idle minute.
+\item \textbf{redis + memtier.} redis 7.4.12 runs in a container with one million keys and no persistence.
+memtier\_benchmark 2.5.2 sends one SET per ten GETs from 1 thread with 50 connections.
+Levels: 2500, 5000, 10000 and 20000 req/s. % lint: ok (configuration: rate ladder)
+\end{itemize}
+
+An untraced pilot chose each ladder before any matrix data: the top level is the highest doubling rate served cleanly below the point where the generator or the drive saturates.
+redis's ladder was first twice as high.
+A check run then showed that both wide cells could not reach the old top rate, because redis runs commands on one thread and wide tracing nearly doubles its CPU per request.
+So the ladder was halved, still before any matrix data.
+memtier uses one thread because with two, untraced runs settled on one of two latency levels for a whole run.
+With one thread a few runs still settle on a second, slower level; we record each run's level and repeat the redis tests without those runs as a sensitivity check.
+
+\subsection{Mechanisms and Scopes}\label{sec:method-mechanisms}
+% Sources: common/mech/perf.sh, common/mech/ebpf.sh, common/mech/bcc_tracer.py,
+% <pair>/ebpf/scripts/*_probes.c, common/mech/collector.env,
+% <pair>/collector/scripts/otelcol_scraper_{narrow,wide}.yaml.template, common/config.env.
+Table~\ref{tab:mechanisms} lists what each mechanism traces.
+\emph{Narrow} scope traces only the workload's processes (for fio, its disk).
+\emph{Wide} scope traces everything on the four workload CPUs.
+
+\begin{table*}[t]
+\centering
+\caption{What each mechanism traces in each scope. All three run on the tracer CPUs.}
+\label{tab:mechanisms}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mechanism & Narrow scope & Wide scope \\
+\midrule
+perf 7.0.14 & \texttt{perf record -g} at 99\,Hz on the workload's & \texttt{perf record -g} at 999\,Hz on the workload CPUs, \\
+ & process IDs (nginx workers, fio, redis-server) & plus \texttt{perf trace} of every system call there \\
+\addlinespace
+eBPF (BCC 0.35.0) & nginx: kprobes on \texttt{tcp\_sendmsg}, \texttt{tcp\_recvmsg}; & tracepoints \texttt{raw\_syscalls:sys\_enter}, \texttt{sys\_exit} \\
+ & fio: block issue and completion tracepoints; & on the workload CPUs, plus an in-kernel \\
+ & redis: a uprobe on \texttt{call()} & count per system call \\
+\addlinespace
+Collector & the workload's own receiver, every 15\,s & the workload's receiver and 8 host-metrics \\
+(otelcol-contrib 0.161.0) & (fio: the disk scraper only) & scrapers, every 1\,s (fio: the 8 scrapers only) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{perf} samples call stacks at a fixed frequency into a ring buffer of 512 pages per CPU.
+The kernel's maximum sample rate is pinned so that the kernel cannot lower it during a run.
+\textbf{eBPF} means BCC programs loaded by one shared Python tracer.
+The narrow probes fire once per send or receive (nginx), twice per I/O (fio) and once per command (redis), and filter by process or disk in the kernel after firing.
+Records reach userspace through a perf buffer of 512 pages per CPU, as for perf.
+\textbf{The collector} is the OpenTelemetry Collector in scraper mode.
+It reads counters at a fixed interval, batches them and passes them to an exporter that discards them.
+Its work depends on the interval and the number of scrapers, not on the request rate, so we call it \emph{rate-invariant}.
+
+\subsection{Run Protocol}\label{sec:method-protocol}
+% Sources: common/config.env (RAMP_S, STEADY_S, WARMUP_REPS, MEASURED_REPS, MAX_TRIES,
+% DRIFT_PCT, DRIFT_K, SHUFFLE_SEED, COOLDOWN_*), fio/fio.env (DRIFT_LAT_KEY,
+% DRIFT_CPU_FLOOR_CORES), README.md "Run plan", timelines 28 and 29.
+A \emph{cell} is one workload, mechanism, scope and level, run as an A-B-A bracket: one discarded warm-up, an untraced run A1, six traced runs B1--B6 and an untraced run A2.
+Each run has a 30\,s ramp and a 120\,s measured window.
+Before each run, traced or not, the harness waits until the CPU package is within 5\,\textdegree C of its idle temperature.
+
+A \emph{drift check} compares A1 with A2.
+Their p99 latency must agree within the larger of 5\,\% and twice the spread of the six traced p99 values, and their workload CPU within 5\,\%. % lint: ok (design rule)
+fio uses p50 instead of p99, and its CPU limit is at least 0.044 cores, because fio's CPU at low rate is too small for a 5\,\% rule. % lint: ok (design rule)
+A failed cell is retried up to three times; only the accepted try is analysed.
+
+Within a mechanism, levels run in a shuffled order from a fixed seed, narrow before wide.
+Every cell runs in two \emph{blocks}, in separate sessions; block 2 reverses block 1's level order.
+
+\subsection{Metrics}\label{sec:method-metrics}
+% Sources: common/run_one.sh (cgroup usage), common/sample.sh (tracer ticks), common/mech/*.sh (events, lost).
+\emph{Workload CPU} is the CPU time of the workload's control group over the window, in cores.
+\emph{Tracer CPU} is the user and system time of the tracer's own processes, in cores.
+For eBPF it covers the userspace tracer only: probe time is charged to whichever task was running, mostly the workload, so it appears in workload CPU.
+We do not enable the kernel's BPF run-time statistics, because they would add cost to the traced runs only.
+Latency is p50, p99 and p999, from each generator's own histogram.
+Throughput is a manipulation check: it shows whether the generator held the rate.
+An \emph{event} is a perf sample or system-call record, an eBPF record, or a collector metric point.
+The \emph{drop rate} is lost $\div$ (delivered $+$ lost) events, and \emph{events per second} is delivered events over the window.
+
+\subsection{Statistics}\label{sec:method-stats}
+% Sources: analysis/nginx_stats.py and analysis/twoblock_stats.py docstrings ("Two-block per-cell test"),
+% analysis/wilcoxon_blocks.py docstring, README timelines 27, 28, 35, 67, 74.
+\textbf{The planned test.}
+The test planned before any data was the exact Wilcoxon signed-rank test~\cite{wilcoxon1945}, comparing a cell's six traced runs with the mean of A1 and A2.
+Benjamini-Hochberg (BH) correction~\cite{benjamini1995fdr} controls the false discovery rate over the 96 tests of a workload (3 mechanisms, 2 scopes, 4 levels, and 4 metrics: workload CPU, p50, p99, p999).
+With six runs the smallest possible p is \NUM{wilcoxonMinP}, and BH over 96 tests can reject at that p only if at least \NUM{wilcoxonNeedAtMin} tests reach it.
+For nginx, \NUM{nginxBlockOneWilcoxonAtmin} tests (block 1) and \NUM{nginxBlockTwoWilcoxonAtmin} (block 2) reach it; for fio, \NUM{fioBlockOneWilcoxonAtmin} and \NUM{fioBlockTwoWilcoxonAtmin}.
+So for nginx and fio the test is null by construction: it cannot reject anything, whatever the true effect.
+For redis, \NUM{redisBlockOneWilcoxonAtmin} and \NUM{redisBlockTwoWilcoxonAtmin} tests reach the minimum, and BH rejects \NUM{redisBlockOneWilcoxonRejected} and \NUM{redisBlockTwoWilcoxonRejected} of them.
+These results are in the appendix (Section~\ref{sec:appendix}).
+As a deviation from the plan, our primary test is a different one: one block of six traced runs is too few for a 96-test correction on nginx and fio.
+The second block was decided after the nginx block-1 Wilcoxon result was seen, and before any block-2 data existed.
+
+\textbf{The primary test.}
+For each cell and metric, an exact stratified permutation test re-deals the A and B labels of the eight runs within each block in all 28 ways, 784 arrangements over two blocks.
+The statistic is the mean over blocks of $\log(\bar{B}/\bar{A})$, each block against its own baselines.
+The estimate is $\exp(\text{statistic})-1$, the geometric mean of the two block ratios, with a 95\,\% confidence interval from inverting the test. % lint: ok (confidence level)
+BH runs over the same 96 tests per workload.
+A noise floor, $2s\sqrt{(1/6+1/2)/2}$, guards against effects the two baselines cannot resolve; $s$ is the single-run relative standard deviation from the workload's 48 baseline pairs.
+A cell shows an \emph{effect} only if $q<0.05$ and the estimate is at least the floor.
+Otherwise the effect was not detected, which we never read as no overhead.
+Throughput is not tested, and tracer CPU has no untraced value to test against.
+The two-block protocol was fixed on 2026-11-08, before any fio or redis data.
+For nginx, its details were fixed after perf's block 2 had been checked for run health, but before the other block-2 data and any two-block statistic.
+The fio and redis scripts were written after their per-block means had been read, but before any two-block statistic was computed.
+
+\subsection{Capacity Test}\label{sec:method-capacity}
+% Sources: analysis/capacity_report.py docstring; */*/capacity/schema.json (capacity_rates); config.env CAPACITY_REPS.
+Below saturation an open-loop generator gets the rate it asks for, so the matrix cannot show throughput loss.
+A capacity test therefore runs perf and eBPF in wide scope up to and past each workload's limit; the collector is left out because its cost does not depend on rate.
+The rates were 40000--50000 req/s for nginx, 36000--42000 IOPS for fio and 20000--50000 req/s for redis. % lint: ok (configuration: capacity rates)
+Each rate is one A-B-A bracket with three traced runs and one try.
+An arm (untraced or traced) is \emph{clean} at a rate if the bracket passed the drift check and every run had no errors, served at least 99\,\% of the target rate and kept p99 below ten times the median untraced p99 at the lowest rate. % lint: ok (design rule)
+\emph{Capacity} is the highest rate at which an arm is clean, and clean at every lower rate; if an arm is clean at the top rate, its capacity is only known to be at least that rate.
+The \emph{drop onset} is the lowest rate at which any traced run lost an event.
+These criteria were fixed before any capacity data existed.
+
+\subsection{Cost per Event and Crossovers}\label{sec:method-crossover}
+% Source: analysis/crossover.py docstring (rules and the post-hoc paragraph).
+\emph{Added CPU} is the extra workload CPU plus the tracer CPU, in cores.
+Per workload, mechanism and scope, a least-squares line fits added CPU against events per second over the eight level-and-block points; its intercept is a fixed cost in cores and its slope a cost per event in nanoseconds.
+The \emph{threshold rate} is the lowest tested rate whose workload-CPU estimate is an effect of at least 5\,\%, the drift limit. % lint: ok (design rule)
+A \emph{crossover} is a rate where two mechanisms' added CPU changes order; it is interpolated between adjacent levels and never extrapolated.
+These rules were fixed before computing.
+Two reporting rules were added after seeing the first outputs, with the author's approval, and are post hoc: a fitted value is reported only if its fit has $R^2\ge 0.9$ and a positive slope, and a pair whose largest difference is below 0.05 cores is reported as within noise. % lint: ok (design rule, post hoc)
+Fits and crossovers describe the measured points; they are not tested effects.
+
+\subsection{Provenance}\label{sec:method-provenance}
+% Sources: common/provenance.sh, analysis/results/L_setup.md, analysis/outputs.py.
+Each session writes a provenance file with the harness commit, kernel and tool versions.
+Each run records its host state: clock range, temperature, package power, power source, interrupts and cooldown time.
+Two sessions (nginx block 1 for perf and eBPF) predate provenance files; their setup is reconstructed from the run records.
+Every analysis output records its inputs' checksums, the harness commit and the Python version, and can be regenerated and compared.
+Scripts, raw tables and this paper are public at \url{https://github.com/mAbhishek0/perf-ebpf-otelcol-overhead}, tag \texttt{course-v1}.
