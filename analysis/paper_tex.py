@@ -313,6 +313,21 @@ def numbers():
     ghz = [int(r["freq_max_khz"]) / 1e6 for r in oob]
     out_.append(("freqOutOfBandMinGHz", f"{min(ghz):.2f}" if ghz else "NA", fsrc + ", min freq_max_khz / 1e6"))
     out_.append(("freqOutOfBandMaxGHz", f"{max(ghz):.2f}" if ghz else "NA", fsrc + ", max freq_max_khz / 1e6"))
+    # redis latency levels over both blocks (analysis/results/redis_L_levels.csv, from analysis/redis_levels.py).
+    lv = read_commented_csv(os.path.join(RES, "redis_L_levels.csv"))
+    sec = [r for r in lv if r["level"] == "second"]
+    lsrc = "analysis/results/redis_L_levels.csv"
+    out_.append(("redisLevelRuns", str(len(lv)), lsrc + " rows"))
+    out_.append(("redisLevelSecond", str(len(sec)), lsrc + " rows level == second"))
+    out_.append(("redisLevelSecondUntraced", str(sum(r["traced"] == "0" for r in sec)),
+                 lsrc + " rows level == second and traced == 0"))
+    out_.append(("redisLevelSecondCollector", str(sum(r["mechanism"] == "collector" for r in sec)),
+                 lsrc + " rows level == second and mechanism == collector"))
+    # Drift check: bracket tries that ran (stale tries never ran) and those that failed drift.
+    dt = [r for r in read_commented_csv(os.path.join(RES, "L_drift_tries.csv")) if r["verdict"] != "stale"]
+    dsrc = "analysis/results/L_drift_tries.csv rows verdict != stale"
+    out_.append(("driftTriesRun", str(len(dt)), dsrc))
+    out_.append(("driftTriesFailed", str(sum(r["verdict"] == "drift" for r in dt)), dsrc + " and verdict == drift"))
     return out_
 
 
@@ -325,7 +340,8 @@ def input_paths():
         capp += [cap.csv_path(m) for m in cap.MECHS]
     xop = [os.path.join(RES, "L_crossover.csv"), os.path.join(RES, "L_crossover_pairs.csv")]
     wlx = out.all_inputs()
-    extra = [os.path.join(RES, n) for n in ("L_absolute.csv", "redis_L_twoblock_sensitivity.csv", "fio_L_gate_check.csv")]
+    extra = [os.path.join(RES, n) for n in ("L_absolute.csv", "redis_L_twoblock_sensitivity.csv", "fio_L_gate_check.csv",
+                                                 "redis_L_levels.csv", "L_drift_tries.csv")]
     return {"numbers.tex": tb + capp + xop + wlx + extra, "table_overhead.tex": tb, "table_capacity.tex": capp,
             "table_crossover.tex": xop, "table_wilcoxon.tex": wlx}
 

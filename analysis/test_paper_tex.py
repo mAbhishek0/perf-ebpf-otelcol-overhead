@@ -59,6 +59,14 @@ class T(unittest.TestCase):
         self.assertTrue(v["redisBlockOneWilcoxonReading"].startswith("BH rejects 61"))
         self.assertEqual(v["redisBlockTwoWilcoxonRejected"], "68")
 
+    def test_threats_section_values(self):
+        v = {n: val for n, val, _ in p.numbers()}
+        # redis_L_levels.md: "Runs analysed: 384 ... On the second level: 12"; README timeline 66
+        self.assertEqual((v["redisLevelRuns"], v["redisLevelSecond"]), ("384", "12"))
+        self.assertEqual((v["redisLevelSecondUntraced"], v["redisLevelSecondCollector"]), ("2", "9"))
+        # L_drift_summary.md: 160 tries ran, 16 failed drift (README timeline 69)
+        self.assertEqual((v["driftTriesRun"], v["driftTriesFailed"]), ("160", "16"))
+
     def test_results_section_values(self):
         v = {n: val for n, val, _ in p.numbers()}
         # levels with an effect, and the sign change of redis eBPF narrow p999 (L_summary.md note)
