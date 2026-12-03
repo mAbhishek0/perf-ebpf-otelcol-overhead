@@ -13,7 +13,9 @@ All results, scripts and documents here feed a paper the user will submit for pe
 - **Consistent and citable.** One term per concept across all docs; units on every number; cite the original paper/DOI, never a markdown conversion or a blog post.
 - **Clean history.** Commit messages describe the change precisely; nothing gets quietly rewritten — superseded results get a correction next to them.
 
-## State (2026-11-14) — read this first
+## State (2026-12-03) — read this first
+
+**Review received 2026-12-03; revision planned (README timeline 94).** The paper at tag `course-v1.1` got ten review items. The plan and the items are in [docs/plans/2026-12-03-revision-plan.md](docs/plans/2026-12-03-revision-plan.md). **Hard deadline: the end of December 2026.** The venue is left open. **Item 7 (a second platform) is not possible for now:** claims stay scoped to this laptop, stated once in Threats. Checked against the code: item 1 is correct, because perf wide does 999 Hz call-graph sampling plus `perf trace`, while eBPF wide traces system calls only. **Two questions to ask the user first in the next session:** (1) reframe the collector as a control (recommended) or measure OTLP push mode; (2) can the user download the five related papers through the library. **Then start week 1:** item 3 (confidence intervals on the difference between mechanisms, analysis only), item 1 (`perf trace`-only wide cells on all three workloads), and the start of item 4 (the `bpf_stats` arm). Write a detailed plan for week 1 before any code. Not recorded yet: whether the course submission was made. `paper/main.tex` has an uncommitted change by the user (a second author and full affiliations); leave it to the user.
 
 **Paper task 1 done 2026-11-14 (README timeline 74):** `analysis/wilcoxon_blocks.py` ran the pre-registered Wilcoxon test per block; nginx and fio are null by construction, redis is not (61 and 68 tests at the minimum p, all rejected), and the shared output code is in `analysis/outputs.py`.
 
