@@ -76,7 +76,8 @@ mech_detach() {
 # tables, summed over threads and system calls: the coverage figure to set
 # against eBPF's total.
 mech_stats() {
-  local b=$1 s="$b/mech.stats" tev tlost calls notes=""
+  local b=$1 tev tlost calls notes="" s
+  s="$b/mech.stats"
   [[ -f "$b/perf_trace.out" ]] || die "no $b/perf_trace.out"
   tev=$(_perftrace_events < "$b/perf_trace.out")
   (( tev > 0 )) || die "no per-thread event counts in $b/perf_trace.out — unparseable"
