@@ -78,8 +78,13 @@ Method (sup-p randomization test with a Berger-Boos nuisance set, inverted for t
               so a per-mechanism CI at level 1 - g/2 with g/2 = 0.0005 can
               never exclude any theta: it would be the whole line. g/2 must
               exceed 1/784 (and 2/784 to be safe against a tie); g = 0.005
-              gives g/2 = 0.0025, which is above 1/784. mech_ci raises
-              ValueError if a CI of the set is unbounded; none was. The price
+              gives g/2 = 0.0025, which is above 1/784. One cell
+              still has an unbounded per-mechanism CI at that level: nginx
+              wide E4 p99 for perf, where one outlier run (256.77 ms) keeps p
+              at about 0.05 however far theta is moved. Such a side is cut at
+              est +- 8 (log scale) and the row's ci_note says "nuisance set
+              truncated"; the Berger-Boos guarantee then holds only for true
+              thetas inside the cut. The price
               is that p can never be below g, so the smallest p is about 0.0063.
   CI          By inversion on delta0: the set of delta0 with p(delta0) >= 0.05.
               Each side is found by first scanning p on 40 equally spaced
@@ -138,6 +143,7 @@ CI_TOL = 1e-6
 GAMMA = 0.005   # Berger-Boos level (see docstring: 0.001 cannot give bounded CIs)
 SCAN = 4.0     # CI scan range around the estimate (log scale)
 SCAN_N = 40    # scan points per side
+NUISANCE_TRUNC = 8.0  # an unbounded per-mechanism CI side is cut at est +- 8 (log scale)
 WORKLOAD_ORDER = ["nginx", "fio", "redis"]
 FAMILY_NAME = {("perf", "ebpf"): "F1", ("perftrace", "ebpf"): "F2", ("bpftrace", "ebpf"): "F3"}
 COLS = ["scope", "level", "metric", "est_A_pct", "est_B_pct", "diff_pct", "ci_lo_pct", "ci_hi_pct",
@@ -213,16 +219,19 @@ def diff_p(cell_A, cell_B, delta, theta_grid):
 
 def mech_ci(cell, alpha):
     """One mechanism's own CI for R at level 1 - alpha, by test inversion
-    (nginx_stats.perm_ci's method with a variable level). Raises ValueError if a
-    side is unbounded (the level is finer than the smallest attainable p)."""
+    (nginx_stats.perm_ci's method with a variable level). Returns (lo, hi, truncated).
+    A side along which p never falls below alpha (an outlier run keeps p above it, found
+    for nginx wide E4 p99, perf) is cut at est +- NUISANCE_TRUNC and truncated is True."""
     est = ns.strata_perm_p(cell)[1]
+    trunc = []
 
     def edge(sign):
         far = 3.0
         while ns.strata_perm_p(cell, est + sign * far)[0] >= alpha:
             far *= 2
             if far > 48:
-                raise ValueError("per-mechanism CI unbounded at alpha=%g" % alpha)
+                trunc.append(sign)
+                return est + sign * NUISANCE_TRUNC
         out_pt, in_pt = est + sign * far, est
         while abs(out_pt - in_pt) > CI_TOL:
             mid = (out_pt + in_pt) / 2
@@ -231,12 +240,21 @@ def mech_ci(cell, alpha):
             else:
                 in_pt = mid
         return (out_pt + in_pt) / 2
-    return edge(-1), edge(+1)
+    lo, hi = edge(-1), edge(+1)
+    return lo, hi, bool(trunc)
+
+
+def nuisance_ci_ex(cell_A, cell_B, gamma=GAMMA):
+    """((CI_A, CI_B), note): the per-mechanism CIs at level 1 - gamma/2 that define C(delta0);
+    note says if a side was truncated."""
+    la, ha, ta = mech_ci(cell_A, gamma / 2)
+    lb, hb, tb = mech_ci(cell_B, gamma / 2)
+    note = "; ".join(n for n, t in (("nuisance set truncated (A)", ta), ("nuisance set truncated (B)", tb)) if t)
+    return ((la, ha), (lb, hb)), note
 
 
 def nuisance_ci(cell_A, cell_B, gamma=GAMMA):
-    """The two per-mechanism CIs at level 1 - gamma/2 that define C(delta0)."""
-    return mech_ci(cell_A, gamma / 2), mech_ci(cell_B, gamma / 2)
+    return nuisance_ci_ex(cell_A, cell_B, gamma)[0]
 
 
 def nuisance_grid(cis, delta, n=GRID_N):
@@ -298,7 +316,7 @@ def diff_ci(cell_A, cell_B, alpha=ALPHA, cis=None):
 
 def test_cell_pair(cell_A, cell_B):
     """All numbers for one cell and metric: estimates, p (delta = 0), CI, grid bounds."""
-    cis = nuisance_ci(cell_A, cell_B)
+    cis, nnote = nuisance_ci_ex(cell_A, cell_B)
     ra, rb = cell_obs(cell_A, 0.0), cell_obs(cell_B, 0.0)
     lo, hi, note = diff_ci_ex(cell_A, cell_B, cis=cis)
     grid = nuisance_grid(cis, 0.0)
@@ -307,7 +325,7 @@ def test_cell_pair(cell_A, cell_B):
             "diff_pct": 100 * math.expm1(ra - rb), "ci_lo_pct": pct(lo), "ci_hi_pct": pct(hi),
             "p": bb_p(cell_A, cell_B, 0.0, cis),
             "theta_lo": grid[0] if grid else None, "theta_hi": grid[-1] if grid else None,
-            "ci_note": note}
+            "ci_note": ";".join(x for x in (note, nnote) if x)}
 
 
 # -------------------------------------------------------------------- the data

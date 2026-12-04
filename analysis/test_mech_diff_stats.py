@@ -113,6 +113,15 @@ class T(unittest.TestCase):
         self.assertLessEqual(est, hi)
         self.assertTrue(lo < math.log(2) < hi)
 
+    def test_outlier_cell_truncates_nuisance_set(self):
+        # nginx wide E4 p99, perf (outlier run 256.77): its CI at level 0.9975 is unbounded above
+        ca = [([4.97, 5.02], [5.09, 4.8, 5.34, 5.04, 5.49, 5.17]),
+              ([4.86, 4.85], [5.28, 256.77, 5.41, 5.32, 5.46, 5.3])]
+        lo, hi, trunc = m.mech_ci(ca, m.GAMMA / 2)
+        self.assertTrue(trunc)
+        self.assertAlmostEqual(hi, m.cell_obs(ca, 0.0) + m.NUISANCE_TRUNC)
+        self.assertFalse(m.mech_ci(self.FIX_A, m.GAMMA / 2)[2])
+
     def test_edge_scan(self):
         # monotone: p = 1 up to 1.0, then 0.001; crossing found to 1e-6
         v, note = m._edge(lambda x: 1.0 if x <= 1.0 else 0.001, 0.0, +1)
