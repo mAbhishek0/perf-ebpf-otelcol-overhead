@@ -29,7 +29,7 @@ need_root
 # Runs as a transient service in bench.slice (see bench_detach in lib.sh).
 bench_detach "bench-${1:-run}" "$0" "$@"
 
-WL=${1:?usage: run_workload.sh nginx|fio|redis [--mech a,b] [--levels 1,2] [--scopes narrow,wide] [--smoke] [--block N] [--capacity R1,R2 [--capacity-reps N] [--capacity-tag TAG]]}; shift
+WL=${1:?usage: run_workload.sh nginx|fio|redis|redis-ol [--mech a,b] [--levels 1,2] [--scopes narrow,wide] [--smoke] [--block N] [--capacity R1,R2 [--capacity-reps N] [--capacity-tag TAG]]}; shift
 MECHS="" LEVELS="" SCOPES="" SMOKE=0 BLOCK=1 CAPACITY_RATES="" CAP_REPS_ARG="" CAP_TAG_ARG=""
 while (( $# )); do
   case $1 in
@@ -75,6 +75,7 @@ case $WL in
   nginx) WL_DIRNAME=nginx-wrk2 ;;
   fio)   WL_DIRNAME=fio ;;
   redis) WL_DIRNAME=redis-memtier ;;
+  redis-ol) WL_DIRNAME=redis-openloop; WL=redisol ;;   # open-loop arm; run ids L_redisol_…
   *) die "unknown workload $WL" ;;
 esac
 

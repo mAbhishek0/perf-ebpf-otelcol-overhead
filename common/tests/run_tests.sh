@@ -962,6 +962,9 @@ if [[ -n $PY ]]; then
   "$PY" -I "$LAPTOP_ROOT/redis-memtier/tests/test_memtier_parse.py" >/dev/null 2>&1 && ok || bad "redis-memtier/tests/test_memtier_parse.py (run it alone for details)"
 fi
 
+
+# --- redis open-loop arm (client build, schedule, percentiles, fake-server runs; skipped without gcc/python3) ---
+bash "$LAPTOP_ROOT/redis-openloop/tests/test_openloop.sh" >/dev/null 2>&1 && ok || bad "redis-openloop/tests/test_openloop.sh (run it alone for details)"
 # --- redis x eBPF plugin (own process: its mech.sh defines mech_* too) ---
 bash "$LAPTOP_ROOT/redis-memtier/ebpf/tests/test_ebpf.sh" >/dev/null 2>&1 && ok || bad "redis-memtier/ebpf/tests/test_ebpf.sh (run it alone for details)"
 
