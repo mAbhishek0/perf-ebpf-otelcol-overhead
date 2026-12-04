@@ -13,7 +13,39 @@ All results, scripts and documents here feed a paper the user will submit for pe
 - **Consistent and citable.** One term per concept across all docs; units on every number; cite the original paper/DOI, never a markdown conversion or a blog post.
 - **Clean history.** Commit messages describe the change precisely; nothing gets quietly rewritten — superseded results get a correction next to them.
 
-## State (2026-12-04) — read this first
+## State (2026-12-04, end of session) — read this first
+
+**Revision in progress (README timelines 95–98; plan [docs/plans/2026-12-04-revision-implementation.md](docs/plans/2026-12-04-revision-implementation.md); pre-registration [docs/plans/2026-12-04-preregistration.md](docs/plans/2026-12-04-preregistration.md); progress ledger `.superpowers/sdd/progress.md`).**
+- **Done here, reviewed and pushed:**
+  - Tasks 1–7, 9, 10 and 14 are done, and `master` = `revision` = `bbe092c8`.
+  - **F1 (perf against eBPF):** 54 of 96 tests have q < 0.05.
+  - **The collector E3 bump:** narrowed to low untraced baselines.
+  - **redis's second level:** still open.
+  - **Coordinated omission:** the pre-registered rule fired on perf wide E4, so the open-loop arm (Task 14) must run.
+- **Next on the laptop (user).**
+  - First, run the check chain as one `systemd-run` unit. The checks stop the desktop, so a desktop terminal would die. The command is below.
+  - Then push the logs and read them here.
+- **The check chain** (`git pull --rebase`, then `sudo bash install_build.sh`, then):
+
+  `sudo systemd-run --unit=bench-chain --collect -p WorkingDirectory="$PWD" bash -c 'bash nginx-wrk2/perftrace/scripts/check.sh && bash fio/perftrace/scripts/check.sh && bash redis-memtier/perftrace/scripts/check.sh && bash common/bpf_bg_check.sh && bash nginx-wrk2/ebpfstats/scripts/check.sh && bash fio/ebpfstats/scripts/check.sh && bash redis-memtier/ebpfstats/scripts/check.sh && bash nginx-wrk2/bpftrace/scripts/check.sh && bash fio/bpftrace/scripts/check.sh && bash redis-memtier/bpftrace/scripts/check.sh && bash redis-openloop/check.sh'`
+- **What to verify in the check logs:**
+  - **perftrace:** `perftrace_calls` parses.
+  - **ebpfstats:** `bpf_stats_enabled` is 1, and the run deltas are above 0.
+  - **bpftrace:** the attach time against the warm-up and fio's 2.0 s gate, the `@n` dump in the output, and whether `BPFTRACE_PERF_RB_PAGES` takes effect.
+  - **olredis:** passes its criteria against memtier.
+- **Then the nights, in this order:** perftrace blocks 1 and 2, ebpfstats blocks 1 and 2 (3 nights), the capacity grid (one night), bpftrace blocks 1 and 2, the open-loop arm (`sudo bash run_workload.sh redis-ol --mech perf --levels 4`, then `--block 2`). The exact commands are in the plan.
+- **Waiting on the user (here):** approval of the new title for Task 11. The proposal is "When Is eBPF Observability Cheap? perf and eBPF Measured on Three Services, with a Metrics Collector as a Control".
+- **After the title:** the writing tasks that need no new data. Task 11 is the collector reframe; Task 12 is in part the caveat removal and the one-platform wording.
+- **Still to do after the data arrive:**
+  - Task 8: F2 and F3 with `mech_diff_stats.py --pair perftrace,ebpf` and `--pair bpftrace,ebpf`, plus the `paper_tex.py` macros.
+  - Task 5 step 6: `analysis/ebpfstats_report.py`.
+  - The capacity report with `--capacity-tag dec`.
+  - Task 14 step 5.
+  - The final release (Task 13).
+- **Minor items for the final review** are in the ledger: the synthetic perftrace fixture should become a real one, the paper must state the quantised fio CIs, and more.
+- **Working rule from this session:** check scripts are started only as a `systemd-run` chain unit, never typed into a desktop terminal.
+
+**Previous State (2026-12-04, earlier):**
 
 **Update 2026-12-04 (README timeline 95):** both open questions are answered. The decisions are in the revision plan's "Decisions" section: the collector is reframed as a control; ICPE is the target, but the review is fixed first. The course version was submitted with both authors, and the author change is committed as `26d48871`. The five related papers were read in full, and Related Work and Table I are updated. **Revision tasks 1-4 done 2026-12-04 on branch `revision` (README timeline 96; ledger `.superpowers/sdd/progress.md`):** pre-registration, `analysis/mech_diff_stats.py` (F1: 54/96 q < 0.05), harness hooks, `perftrace` mechanism. **Next on the laptop:** the three `perftrace/scripts/check.sh`, then perftrace blocks 1 and 2 (`sudo bash run_workload.sh <wl> --mech perftrace [--block 2]`). **Next here:** Task 5 (`ebpfstats`). **Earlier next (done):** week 1. Write a detailed plan for week 1 first, then do item 3 (an exact stratified permutation test with confidence intervals) and item 1 (`perf trace` alone, wide scope, two blocks, all three workloads), and start item 4 (`bpf_stats`, both scopes). The paragraph below is the 2026-12-03 state; its two questions and its two "not recorded" points are now settled.
 
