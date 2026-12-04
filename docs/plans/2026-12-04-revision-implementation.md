@@ -186,10 +186,12 @@ def two_sided_p(obs, null):            # null: sorted values of D*
 
 ```bash
 git pull
-sudo bash run_workload.sh nginx --mech perftrace --levels 1,4 --smoke   # check that the setup works: attach, stats, no perf.data needed
-sudo bash run_workload.sh nginx --mech perftrace && sudo bash run_workload.sh fio --mech perftrace && sudo bash run_workload.sh redis --mech perftrace
+# (correction, 2026-12-04: the --smoke line that stood here is refused by the
+#  harness, "perftrace has no smoke cell"; <wl>/perftrace/scripts/check.sh is
+#  the setup check instead. All nights run as one systemd-run chain unit:)
+sudo systemd-run --unit=bench-chain --collect -p WorkingDirectory="$PWD" bash -c 'bash run_workload.sh nginx --mech perftrace && bash run_workload.sh fio --mech perftrace && bash run_workload.sh redis --mech perftrace'
 # next night:
-sudo bash run_workload.sh nginx --mech perftrace --block 2 && sudo bash run_workload.sh fio --mech perftrace --block 2 && sudo bash run_workload.sh redis --mech perftrace --block 2
+sudo systemd-run --unit=bench-chain --collect -p WorkingDirectory="$PWD" bash -c 'bash run_workload.sh nginx --mech perftrace --block 2 && bash run_workload.sh fio --mech perftrace --block 2 && bash run_workload.sh redis --mech perftrace --block 2'
 ```
 
   Then `git add` the results and logs, commit, and push.
