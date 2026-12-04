@@ -1020,7 +1020,10 @@ EOF
   printf '#!/bin/sh\necho 0\n' > "$BD/bin/systemctl"; printf '#!/bin/sh\nexit 0\n' > "$BD/bin/sleep"
   chmod +x "$BD/bin/"*
   export BD_ARGS="$BD/args" BENCH_RC_DIR="$BD/rc"
-  run_bd() { ( PATH="$BD/bin:$PATH" LAPTOP_ROOT="$BD/root" QUIESCE=0 BENCH_RC_WAIT_S=0 STUB_RESULT="$1" bench_detach bench-t x.sh ) >/dev/null 2>&1; echo $?; }
+  # BENCH_RC_WAIT_S=1 so the wait loop's test is evaluated (with 0 it was
+  # skipped, and a set -u fault in it reached the laptop on 2026-12-04); the
+  # fake sleep returns at once. set -u as in the entry scripts.
+  run_bd() { ( set -u; PATH="$BD/bin:$PATH" LAPTOP_ROOT="$BD/root" QUIESCE=0 BENCH_RC_WAIT_S=1 STUB_RESULT="$1" bench_detach bench-t x.sh ) >/dev/null 2>&1; echo $?; }
   t_eq "bench_detach: success -> 0" 0 "$(run_bd 'success 0')"
   t_eq "bench_detach: exit-code 1 -> 1" 1 "$(run_bd 'exit-code 1')"
   t_eq "bench_detach: exit-code 130 -> 130" 130 "$(run_bd 'exit-code 130')"

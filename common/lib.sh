@@ -203,7 +203,9 @@ bench_detach() {
     tail -n +1 -F "$logf" --pid="$pid" 2>/dev/null || true
   fi
   # ExecStopPost runs just after the main process ends; give it time to write
-  for (( i = 0; i < ${BENCH_RC_WAIT_S:-30} * 2 && ! -s $rcf; i++ )); do sleep 0.5; done
+  # (a file test cannot go inside (( )): there "-s" is minus a variable "s")
+  i=0
+  while [[ ! -s $rcf ]] && (( i < ${BENCH_RC_WAIT_S:-30} * 2 )); do sleep 0.5; i=$((i + 1)); done
   if [[ ! -s $rcf ]]; then
     log "FAIL: no result from unit $unit ($rcf missing); read $logf"
     exit 1
