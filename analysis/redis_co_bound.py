@@ -33,13 +33,17 @@ schedule" if its largest shortfall exceeds rate / 50 requests (one 20 ms rate-li
 interval of the schedule, my choice: the preregistration does not fix a tolerance). The
 largest shortfall and the lowest per-second count are written out for every cell.
 
-Bound 2 (burst model). n = rate / 2500 requests per tick (1, 2, 4, 8 for E1..E4). For each
+Bound 2 (burst-schedule latency model, not a strict bound: independent draws and no carry-over
+between ticks make it non-conservative in the tail, while charging every request to the tick start
+makes it pessimistic relative to a smoothly paced open-loop client). n = rate / 2500 requests per tick (1, 2, 4, 8 for E1..E4). For each
 run, M = 1,000,000 simulated requests: a burst position j is drawn uniformly from 1..n and the
 corrected latency is the sum of j latencies drawn independently from the run's own recorded
 distribution (slot values; j = 1 is a plain draw). The order of samples inside a run is not
 stored, so the draws are independent. With n = 1 the model is the identity and the original
 histogram is used. Each run has its own generator, random.Random(f"{SEED}:{run_id}"), so the
-result does not depend on run order or on --workers. SEED = 20261204, recorded in the header.
+result does not depend on run order or on --workers. SEED = 20261204, recorded in the header. Four more seeds (SEED+1..+4) are run only to give the
+Monte Carlo error of the pooled ratio (column bound2_mc_se, the sample SD over the 5 seeds);
+the reported Bound 2 values stay on the preregistered seed.
 
 Decision rule. For each cell, the pooled Bound 2 p99 ratio minus the pooled original p99 ratio
 (in percentage points, 100 * difference) is compared with half of the cell's estimated p99
@@ -54,6 +58,7 @@ import json
 import math
 import os
 import random
+import statistics
 import sys
 from itertools import accumulate
 from operator import add
@@ -65,6 +70,8 @@ import twoblock_stats as tb  # noqa: E402
 
 ROOT = out_.ROOT
 SEED = 20261204
+# SEEDS[0] is the preregistered seed; the other four only give the Monte Carlo error
+SEEDS = tuple(SEED + k for k in range(5))
 M_SIM = 1_000_000
 CONNECTIONS = 50
 BURST_RATE = 2500
@@ -154,15 +161,16 @@ def analyse_run(task):
     pairs = slot_values(h)
     interval = CONNECTIONS / rate * 1e6  # microseconds
     n = round(rate / BURST_RATE)
-    rng = random.Random(f"{SEED}:{run_id}")
     o = weighted_percentiles(pairs)
     b1 = weighted_percentiles(bound1_pairs(pairs, interval))
-    b2 = bound2_percentiles(pairs, n, rng)
+    b2s = [bound2_percentiles(pairs, n, random.Random(f"{sd}:{run_id}")) for sd in SEEDS]
     worst, low, flagged = guard(t["Time-Serie"], rate)
     r = {"run_id": run_id, "n_req": h.total, "shortfall": worst, "lowest_s": low,
          "flagged": flagged}
     for s in STATS:
-        r["orig_" + s], r["b1_" + s], r["b2_" + s] = o[s] / 1e3, b1[s] / 1e3, b2[s] / 1e3
+        r["orig_" + s], r["b1_" + s], r["b2_" + s] = o[s] / 1e3, b1[s] / 1e3, b2s[0][s] / 1e3
+        for k, b in enumerate(b2s):
+            r[f"b2k{k}_{s}"] = b[s] / 1e3
     return r
 
 
@@ -204,6 +212,8 @@ def compute(cells, per_run, effects):
                     for s in STATS:
                         for v in ("orig", "b1", "b2"):
                             ratios[(blk, s, v)] = block_ratio(blocks[blk], f"{v}_{s}")
+                seed_ratios = {(blk, s, k): block_ratio(blocks[blk], f"b2k{k}_{s}")
+                               for blk in (1, 2) for s in STATS for k in range(len(SEEDS))}
                 for blk in (1, 2, "pooled"):
                     row = dict(base, block=blk)
                     runs = blocks[1] + blocks[2] if blk == "pooled" else blocks[blk]
@@ -215,6 +225,10 @@ def compute(cells, per_run, effects):
                         row.update({f"{s}_orig_ratio": r["orig"], f"{s}_bound1_ratio": r["b1"],
                                     f"{s}_bound2_ratio": r["b2"], f"{s}_bound1_minus_orig": r["b1"] - r["orig"],
                                     f"{s}_bound2_minus_orig": r["b2"] - r["orig"]})
+                    for s in STATS:
+                        per_seed = [math.sqrt(seed_ratios[(1, s, k)] * seed_ratios[(2, s, k)]) if blk == "pooled"
+                                    else seed_ratios[(blk, s, k)] for k in range(len(SEEDS))]
+                        row[f"{s}_bound2_mc_se"] = statistics.stdev(per_seed)
                     row["runs"] = len(runs)
                     row["runs_flagged_behind"] = sum(x["flagged"] for x in runs)
                     row["max_shortfall_req"] = max(x["shortfall"] for x in runs)
@@ -237,7 +251,7 @@ def compute(cells, per_run, effects):
 
 COLUMNS = (["mechanism", "scope", "level", "rate_target", "interval_ms", "burst_n", "block"]
            + [f"{s}_{k}" for s in STATS for k in ("orig_ratio", "bound1_ratio", "bound2_ratio",
-                                                  "bound1_minus_orig", "bound2_minus_orig")]
+                                                  "bound1_minus_orig", "bound2_minus_orig", "bound2_mc_se")]
            + ["runs", "runs_flagged_behind", "max_shortfall_req", "max_shortfall_ms", "lowest_second_count",
               "twoblock_est_pct", "orig_matches_twoblock", "half_effect_pct_pts", "bound2_change_pct_pts",
               "rule_exceeded", "twoblock_verdict"])
@@ -260,7 +274,8 @@ def render(cells, rows):
     n_files, digest = input_digest(cells)
     head = out_.header("redis_co_bound.py", paths, "")
     head += [f"input {n_files} memtier.json files, sha256 over sorted (path, sha256) lines: {digest}",
-             f"bound 2: seed {SEED}, per-run generator random.Random(\"{SEED}:<run_id>\"), {M_SIM} simulated requests per run",
+             f"bound 2: main seed {SEED}, per-run generator random.Random(\"{SEED}:<run_id>\"), {M_SIM} simulated requests per run; "
+             f"mc_se = sample SD of the pooled ratio over seeds {list(SEEDS)} (the standard error of the single-seed main value)",
              "bound 1: I = 50 / rate_target s; guard: flagged if cumulative shortfall > rate / 50 requests"]
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=COLUMNS, lineterminator="\n")
@@ -280,12 +295,12 @@ def render(cells, rows):
            "(identity at E1, where n = 1). Pooled = geometric mean of the two blocks.", ""]
     for s in STATS:
         md += [f"## {s}: pooled over both blocks", "",
-               "| mechanism | scope | level | n | original | Bound 1 | Bound 2 | B1 − orig | B2 − orig |",
-               "|---|---|---|---|---|---|---|---|---|"]
+               "| mechanism | scope | level | n | original | Bound 1 | Bound 2 | B1 − orig | B2 − orig | Bound 2 MC SE |",
+               "|---|---|---|---|---|---|---|---|---|---|"]
         for r in pooled:
             md.append(f"| {r['mechanism']} | {r['scope']} | {r['level']} | {r['burst_n']} | "
                       f"{f3(r[s + '_orig_ratio'])} | {f3(r[s + '_bound1_ratio'])} | {f3(r[s + '_bound2_ratio'])} | "
-                      f"{r[s + '_bound1_minus_orig']:+.4f} | {r[s + '_bound2_minus_orig']:+.4f} |")
+                      f"{r[s + '_bound1_minus_orig']:+.4f} | {r[s + '_bound2_minus_orig']:+.4f} | {r[s + '_bound2_mc_se']:.4f} |")
         md.append("")
     md += ["## Guard (per-second counts against the schedule)", "",
            "| mechanism | scope | level | runs | flagged behind | max cumulative shortfall (requests) | (ms of schedule) | lowest 1 s count |",
@@ -303,8 +318,15 @@ def render(cells, rows):
         md.append(f"| {r['mechanism']} | {r['scope']} | {r['level']} | {r['twoblock_est_pct']:.3f} | "
                   f"{r['half_effect_pct_pts']:.3f} | {r['bound2_change_pct_pts']:+.3f} | {r['rule_exceeded']} | "
                   f"{r['twoblock_verdict']} | {r['orig_matches_twoblock']} |")
-    md += ["", f"Cells where the rule is exceeded: {len(exceeded)} of {len(pooled)}."
-           + (" (" + ", ".join(f"{r['mechanism']} {r['scope']} {r['level']}" for r in exceeded) + ")" if exceeded else ""),
+    tested = [r for r in exceeded if r["twoblock_verdict"] == "effect"]
+    md += ["", f"Rule exceeded in {len(exceeded)} of {len(pooled)} pooled cells ("
+           + ", ".join(f"{r['mechanism']} {r['scope']} {r['level']}" for r in exceeded) + ").",
+           f"{len(exceeded) - len(tested)} of them have estimated effects near 0 (verdict not \"effect\"), where any change "
+           "exceeds half the effect, so the rule is degenerate there. "
+           "The cells with a tested effect that exceed it: "
+           + (", ".join(f"{r['mechanism']} {r['scope']} {r['level']} (change {r['bound2_change_pct_pts']:+.2f} pp, "
+                        f"half-effect {r['half_effect_pct_pts']:.2f} pp, Monte Carlo SE {100 * r['p99_bound2_mc_se']:.2f} pp)"
+                        for r in tested) or "none") + ".",
            f"Runs flagged behind schedule: {sum(r['runs_flagged_behind'] for r in rows if r['block'] != 'pooled')} "
            f"of {sum(r['runs'] for r in rows if r['block'] != 'pooled')}.", ""]
     return csv_text, "\n".join(md)

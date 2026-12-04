@@ -25,7 +25,7 @@ def load(p):
 FIX = sorted(glob.glob(os.path.join(HERE, "tests", "fixtures", "memtier_*_narrow_E4_B1.json")))
 
 
-def encode(counts, digits=2, lowest=10, highest=600000000):
+def encode(counts, digits=2, lowest=10, highest=600000000, norm=0):
     """Reference encoder (tests only): zigzag LEB128 with zero runs, V2 compressed."""
     out = bytearray()
 
@@ -46,7 +46,7 @@ def encode(counts, digits=2, lowest=10, highest=600000000):
         else:
             put(counts[i])
             i += 1
-    inner = struct.pack(">iiiiqqd", 0x1C849313, len(out), 0, digits, lowest, highest, 1.0) + bytes(out)
+    inner = struct.pack(">iiiiqqd", 0x1C849313, len(out), norm, digits, lowest, highest, 1.0) + bytes(out)
     z = zlib.compress(inner)
     return base64.b64encode(struct.pack(">II", 0x1C849314, len(z)) + z).decode()
 
@@ -94,6 +94,10 @@ class T(unittest.TestCase):
         self.assertEqual(h.value_from_index(256), 2048)  # bucket 1: sub 128 << (1 + 3)
         self.assertEqual(h.size_of_range(255), 8)
         self.assertEqual(h.size_of_range(256), 16)
+
+    def test_nonzero_normalizing_offset_refused(self):
+        with self.assertRaises(ValueError):
+            hdr.Histogram(encode([1], norm=5))
 
     def test_bad_cookie(self):
         with self.assertRaises(ValueError):

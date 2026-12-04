@@ -59,6 +59,8 @@ class Histogram:
         (cookie, payload_len, self.norm_offset, self.digits,
          self.lowest, self.highest, self.ratio) = struct.unpack(">iiiiqqd", inner[:40])
         _check_cookie(cookie & 0xFFFFFFFF, INNER_BASE)
+        if self.norm_offset != 0:
+            raise ValueError(f"normalizingIndexOffset {self.norm_offset} is not supported")
         payload = inner[40:40 + payload_len]
         self.unit_mag = self.lowest.bit_length() - 1
         sbc_mag = math.ceil(math.log2(2 * 10 ** self.digits))
