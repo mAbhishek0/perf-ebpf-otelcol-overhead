@@ -64,7 +64,7 @@ _bpf_prog_sums() {
     $1 == "prog_id:" { id = $2 }
     $1 == "run_time_ns:" { t = $2 }
     $1 == "run_cnt:" { c = $2 }
-    END { flush(); if (bad) print "BAD"; else printf "%d %d\n", T, C }' "${files[@]}") \
+    END { flush(); if (bad) print "BAD"; else printf "%.0f %.0f\n", T, C }' "${files[@]}") \
     || die "ebpfstats: cannot read the fdinfo of tracer $pid"
   [[ $sums != BAD ]] || die "ebpfstats: an fdinfo of tracer $pid lacks run_time_ns/run_cnt (bpf_stats_enabled=0 or an old kernel)"
   echo "$sums"

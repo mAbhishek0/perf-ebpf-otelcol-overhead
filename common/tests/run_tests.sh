@@ -733,6 +733,17 @@ bpf_stats_enabled:BPF_STATS_ENABLED:flag" "$(mech_csv_columns)"
   t_die "ebpfstats policy: with perf refused" ebpfstats_policy ebpfstats,perf 0 narrow,wide
   t_die "ebpfstats policy: with ebpf refused" ebpfstats_policy ebpf,ebpfstats 0 wide
   t_ok  "ebpfstats policy: others untouched" ebpfstats_policy perf,ebpf,collector 0 narrow,wide
+  t_die "ebpfstats policy: --capacity refused" ebpfstats_policy ebpfstats 0 wide 1
+  t_ok  "ebpfstats policy: capacity 0 fine" ebpfstats_policy ebpfstats 0 wide 0
+  t_ok  "ebpfstats policy: capacity for perf,ebpf untouched" ebpfstats_policy perf,ebpf 0 wide 1
+  # totals above 2^31 must not be truncated by awk
+  mk_fdinfo 1234 3 7 3000000000 10; mk_fdinfo 1234 4 8 5000000000 20; mk_fdinfo 1234 6 7 3000000000 10
+  bb="$ES/big"; mkdir -p "$bb"; : > "$bb/mech.meta"; echo 1234 > "$bb/pids.tracer"
+  mech_window_open "$bb"
+  mk_fdinfo 1234 3 7 4000000000 12; mk_fdinfo 1234 4 8 7500000000 25; mk_fdinfo 1234 6 7 4000000000 12
+  mech_window_close "$bb"
+  t_eq "run_time delta above 2^31" 3500000000 "$(kv_get "$bb/mech.meta" BPF_RUN_TIME_NS)"
+  t_eq "open total above 2^31" 8000000000 "$(kv_get "$bb/mech.meta" BPF_OPEN_RUN_TIME_NS)"
   # the CSV ends with the three columns
   _csv_cols
   [[ "${CSV_COLS[*]: -3}" == "bpf_run_time_ns:mechcol:BPF_RUN_TIME_NS bpf_run_cnt:mechcol:BPF_RUN_CNT bpf_stats_enabled:mechcol:BPF_STATS_ENABLED" ]] && ok || bad "ebpfstats CSV tail: ${CSV_COLS[*]: -3}"

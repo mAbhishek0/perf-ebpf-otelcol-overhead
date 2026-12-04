@@ -209,8 +209,10 @@ perftrace_policy() {
 # ebpfstats mechanism (eBPF with kernel.bpf_stats_enabled=1). Both scopes,
 # --smoke and --block 2 are fine; it must run alone, because the sysctl is
 # host-wide and would otherwise charge stats to the other mechanisms' runs.
-ebpfstats_policy() {
+ebpfstats_policy() {  # 4th argument: CAPACITY (0 or 1)
   local mechs=$1
   [[ ,$mechs, == *,ebpfstats,* ]] || return 0
   [[ $mechs == ebpfstats ]] || die "ebpfstats must be run on its own (--mech ebpfstats): kernel.bpf_stats_enabled is host-wide and would charge the other mechanisms"
+  (( ${4:-0} )) && die "--capacity: the capacity test is defined for perf and ebpf only (ebpfstats is not a capacity mechanism)"
+  return 0
 }

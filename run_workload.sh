@@ -62,7 +62,7 @@ MECHS=${MECHS:-perf,ebpf,collector}
 [[ $MECHS == perftrace ]] && SCOPES=${SCOPES:-wide}
 SCOPES=${SCOPES:-narrow,wide}
 perftrace_policy "$MECHS" "$SMOKE" "$SCOPES"
-ebpfstats_policy "$MECHS" "$SMOKE" "$SCOPES"
+ebpfstats_policy "$MECHS" "$SMOKE" "$SCOPES" "$CAPACITY"
 export CAPACITY CAPACITY_RATES
 case $WL in
   nginx) WL_DIRNAME=nginx-wrk2 ;;
