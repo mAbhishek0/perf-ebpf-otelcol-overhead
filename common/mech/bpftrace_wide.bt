@@ -1,0 +1,17 @@
+// bpftrace_wide.bt — TEMPLATE for the bpftrace wide program. Not valid
+// bpftrace until mech_attach (common/mech/bpftrace.sh) fills the two
+// placeholders and writes the result into the run bundle:
+//   __CPU_PRED__  cpu == 0 || cpu == 2 || ...   (from WORKLOAD_CPUS)
+//   __ARGS_ID__   the dotted accessor (bpftrace >= 0.21) or the arrow one (older); chosen by
+//                 a dry-run compile at preflight
+// Same tracepoints and CPU filter as the BCC wide program
+// (nginx-wrk2/ebpf/scripts/nginx_probes.c, wide section): enter events are
+// sent to user space, exits are only counted.
+// BEGIN's marker line is the ready signal (BEGIN runs once the probes are
+// attached); mech_stats ignores it, it counts only the 4-integer event lines.
+BEGIN { printf("BPFTRACE_READY\n"); }
+tracepoint:raw_syscalls:sys_enter /__CPU_PRED__/ {
+  @sc[__ARGS_ID__] = count(); @n = count();
+  printf("%llu %d %d %d\n", nsecs, pid, cpu, __ARGS_ID__);
+}
+tracepoint:raw_syscalls:sys_exit /__CPU_PRED__/ { @sec = count(); }

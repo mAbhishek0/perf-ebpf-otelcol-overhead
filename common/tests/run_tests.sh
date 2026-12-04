@@ -675,6 +675,176 @@ STUB
 )
 read -r NPASS NFAIL < "$T/ptcount" 2>/dev/null || bad "perftrace block aborted (no count file)"
 
+# --- bpftrace mechanism (own subshell: its mech.sh redefines mech_*; PATH-stubbed bpftrace, taskset, real setsid) ---
+(
+  BT="$T/bt"; mkdir -p "$BT/bin" "$BT/b"
+  export BT_LOG="$BT/log" BT_DET_LOG="$BT/detlog" BT_FIX="$LAPTOP_ROOT/common/tests/fixtures/bpftrace_version.txt"
+  : > "$BT_LOG"; : > "$BT_DET_LOG"
+  # taskset stub: log, drop "-c LIST", run the rest. bpftrace stub: --version prints the real v0.25.0 string,
+  # --help mentions --dry-run unless BT_DRYRUN=0, a one-line -e / --dry-run program "compiles" only with the
+  # accessor style in BT_STYLE (new = args.id, old = args->id, none = neither); a real run writes the ready
+  # marker to its -o file and on TERM appends the map dump (BT_DUMP) and exits (BT_IGNORE_TERM=1 ignores TERM).
+  cat > "$BT/bin/taskset" <<'STUB'
+#!/usr/bin/env bash
+echo "taskset $*" >> "$BT_LOG"
+shift 2
+exec "$@"
+STUB
+  cat > "$BT/bin/bpftrace" <<'STUB'
+#!/usr/bin/env bash
+case $1 in
+  --version) echo "$*" >> "$BT_DET_LOG"; cat "$BT_FIX"; exit 0 ;;
+  --help) echo "$*" >> "$BT_DET_LOG"; [[ ${BT_DRYRUN:-1} == 1 ]] && echo "    --dry-run   terminate execution right after attaching all the probes"; echo usage; exit 0 ;;
+  --dry-run|-e)
+    echo "$*" >> "$BT_DET_LOG"
+    prog=${@: -1}
+    case ${BT_STYLE:-new} in new) [[ $prog == *args.id* ]] ;; old) [[ $prog == *args-\>id* ]] ;; *) false ;; esac
+    exit $? ;;
+esac
+out=
+while (( $# )); do [[ $1 == -o ]] && out=$2; shift; done
+echo "env RB=${BPFTRACE_PERF_RB_PAGES:-unset}" >> "$BT_LOG"
+[[ -n ${BT_NOREADY:-} ]] || echo BPFTRACE_READY > "$out"
+if [[ ${BT_IGNORE_TERM:-0} == 1 ]]; then trap '' TERM; else trap 'printf "%s\n" "${BT_DUMP:-@n: 1}" >> "$out"; exit 0' TERM; fi
+while :; do sleep 0.2; done
+STUB
+  chmod +x "$BT/bin/taskset" "$BT/bin/bpftrace"
+  export PATH="$BT/bin:$PATH"
+  TRACER_CPUS=8,10 WORKLOAD_CPUS=0,2,4,6 EBPF_PERF_BUFFER_PAGES=512 EBPF_ATTACH_TIMEOUT_S=10 EBPF_DETACH_TIMEOUT_S=10
+  PFO=(); PFF=(); pf_ok() { PFO+=("$*"); }; pf_fail() { PFF+=("$*"); }
+  source "$LAPTOP_ROOT/nginx-wrk2/bpftrace/scripts/mech.sh"
+  t_eq "bpftrace MECH_NAME" bpftrace "$MECH_NAME"
+
+  # version string and accessor detection (default: the laptop's bpftrace v0.25.0 -> args.id, dry-run compile)
+  BPFTRACE_ARGS_ID=""; _bpftrace_detect
+  t_eq "version string recorded verbatim" "bpftrace v0.25.0" "$BPFTRACE_VERSION"
+  t_eq "v0.25.0 uses args.id" "args.id" "$BPFTRACE_ARGS_ID"
+  grep -q -- "^--dry-run -e " "$BT_DET_LOG" && ok || bad "detection did not use --dry-run"
+  BPFTRACE_ARGS_ID=""; BT_STYLE=old _bpftrace_detect
+  t_eq "old bpftrace falls back to args->id" 'args->id' "$BPFTRACE_ARGS_ID"
+  BPFTRACE_ARGS_ID=""; : > "$BT_DET_LOG"; BT_DRYRUN=0 _bpftrace_detect
+  grep -q -- "^-e " "$BT_DET_LOG" && ! grep -q -- "^--dry-run" "$BT_DET_LOG" && ok || bad "no --dry-run in help: should compile with plain -e"
+  BPFTRACE_ARGS_ID=""; BT_STYLE=none t_die "neither accessor compiles" _bpftrace_detect
+  PFO=(); PFF=(); BPFTRACE_ARGS_ID=""; BT_STYLE=none mech_preflight
+  [[ ${PFF[*]:-} == *"neither args.id nor args->id"* ]] && ok || bad "preflight does not fail clearly when neither compiles: ${PFF[*]:-}"
+  PFO=(); PFF=(); BPFTRACE_ARGS_ID=""; mech_preflight
+  [[ ${PFO[*]:-} == *"bpftrace v0.25.0, program accessor args.id"* ]] && ok || bad "preflight ok line: ${PFO[*]:-}"
+
+  # CPU predicate
+  t_eq "cpu predicate list" "cpu == 0 || cpu == 2 || cpu == 4 || cpu == 6" "$(_bpftrace_cpu_pred 0,2,4,6)"
+  t_eq "cpu predicate range" "cpu == 4 || cpu == 5 || cpu == 6 || cpu == 9" "$(_bpftrace_cpu_pred 4-6,9)"
+  t_die "cpu predicate junk" _bpftrace_cpu_pred "0,x"
+
+  # narrow dies and starts nothing
+  nb="$BT/b/n"; mkdir -p "$nb"; : > "$nb/mech.meta"
+  t_die "bpftrace narrow refused" mech_attach narrow "$nb"
+  ( mech_attach narrow "$nb" ) 2>&1 | grep -q "bpftrace is wide only" && ok || bad "bpftrace narrow message"
+  t_eq "narrow starts nothing" 0 "$(wc -l < "$BT_LOG" | tr -d ' ')"
+
+  # wide attach: exact command, generated script, meta
+  BPFTRACE_ARGS_ID=""; : > "$BT_LOG"
+  wb="$BT/b/w"; mkdir -p "$wb"; : > "$wb/mech.meta"
+  mech_attach wide "$wb"
+  t_eq "wide command, exactly" "taskset -c 8,10 bpftrace -q -o $wb/bpftrace_out.txt $wb/bpftrace_wide.bt
+env RB=512" "$(cat "$BT_LOG")"
+  grep -q "cpu == 0 || cpu == 2 || cpu == 4 || cpu == 6" "$wb/bpftrace_wide.bt" && ok || bad "script lacks the CPU filter"
+  grep -q "__" "$wb/bpftrace_wide.bt" && bad "script has unfilled placeholders" || ok
+  grep -q 'args->id' "$wb/bpftrace_wide.bt" && bad "args.id run used args->id" || ok
+  grep -q 'tracepoint:raw_syscalls:sys_exit' "$wb/bpftrace_wide.bt" && ok || bad "script lacks sys_exit"
+  [[ $(kv_get "$wb/mech.meta" ATTACH_S) =~ ^[0-9]+\.[0-9]+$ ]] && ok || bad "ATTACH_S not recorded"
+  t_eq "version in mech.meta" "bpftrace v0.25.0" "$(kv_get "$wb/mech.meta" BPFTRACE_VERSION)"
+  t_eq "accessor in mech.meta" "args.id" "$(kv_get "$wb/mech.meta" BPFTRACE_ARGS_ID)"
+  t_eq "scope in mech.meta" wide "$(kv_get "$wb/mech.meta" BPFTRACE_SCOPE)"
+  t_eq "one tracer pid" 1 "$(wc -l < "$wb/pids.tracer" | tr -d ' ')"
+  wp=$(head -1 "$wb/pids.tracer")
+  [[ $(ps -o pgid= -p "$wp" | tr -d ' ') == "$wp" ]] && ok || bad "tracer is not its own process-group leader (setsid)"
+  kill -KILL -- "-$wp" 2>/dev/null
+  # old accessor in the generated script
+  BPFTRACE_ARGS_ID=""; ob="$BT/b/o"; mkdir -p "$ob"; : > "$ob/mech.meta"
+  BT_STYLE=old mech_attach wide "$ob"
+  grep -q 'args->id' "$ob/bpftrace_wide.bt" && ! grep -q 'args\.id' "$ob/bpftrace_wide.bt" && ok || bad "old-style script wrong"
+  kill -KILL -- "-$(head -1 "$ob/pids.tracer")" 2>/dev/null
+  # never ready: attach dies (stub idles but writes no marker)
+  BPFTRACE_ARGS_ID=""; nr="$BT/b/nr"; mkdir -p "$nr"; : > "$nr/mech.meta"
+  ( BT_NOREADY=1 EBPF_ATTACH_TIMEOUT_S=1 mech_attach wide "$nr" ) 2>&1 | grep -q "did not attach" && ok || bad "no-ready message"
+  [[ -f $nr/pids.tracer ]] && kill -KILL -- "-$(head -1 "$nr/pids.tracer")" 2>/dev/null
+
+  # detach, normal: SIGTERM, bpftrace dumps its maps and exits, group gone before return
+  db="$BT/b/d"; mkdir -p "$db"; : > "$db/mech.meta"; BPFTRACE_ARGS_ID=""
+  BT_DUMP="@n: 42" mech_attach wide "$db"; dp=$(head -1 "$db/pids.tracer")
+  mech_detach "$db"
+  kill -0 -- "-$dp" 2>/dev/null && bad "group alive after detach" || ok
+  grep -q '^@n: 42$' "$db/bpftrace_out.txt" && ok || bad "TERM did not reach bpftrace (no map dump)"
+  kv_has "$db/mech.meta" DETACH_KILLED && bad "normal detach marked killed" || ok
+  [[ $(kv_get "$db/mech.meta" DETACH_S) =~ ^[0-9]+\.[0-9]+$ ]] && ok || bad "DETACH_S not recorded"
+  [[ -f $db/pids.tracer ]] && bad "pids.tracer left" || ok
+  # detach, TERM ignored: KILL after EBPF_DETACH_TIMEOUT_S, group gone
+  kb="$BT/b/k"; mkdir -p "$kb"; : > "$kb/mech.meta"; BPFTRACE_ARGS_ID=""
+  BT_IGNORE_TERM=1 mech_attach wide "$kb"; kp=$(head -1 "$kb/pids.tracer")
+  EBPF_DETACH_TIMEOUT_S=1 mech_detach "$kb" 2>/dev/null
+  kill -0 -- "-$kp" 2>/dev/null && bad "group alive after KILL path" || ok
+  kv_has "$kb/mech.meta" DETACH_KILLED && ok || bad "KILL path not recorded"
+
+  # stats: 5 event lines, @n 8, stderr Lost 2 + Lost 1 -> events 5, gap 3, stderr 3, lost 6; file deleted after the count
+  sb="$BT/b/s"; mkdir -p "$sb"; : > "$sb/mech.meta"
+  { echo BPFTRACE_READY
+    for i in 1 2 3 4 5; do echo "$((1000+i)) 77 $((i%4*2)) $i"; done
+    echo "@n: 8"; echo "@sc[0]: 5"; echo "@sec: 5"; } > "$sb/bpftrace_out.txt"
+  printf 'WARNING: Lost 2 events\nWARNING: Lost 1 events\n' > "$sb/bpftrace.err"
+  sz=$(stat -c %s "$sb/bpftrace_out.txt")
+  mech_stats "$sb"; m="$sb/mech.stats"
+  t_eq "events = event lines" 5 "$(kv_get "$m" MECH_EVENTS)"
+  t_eq "lost = stderr + gap" 6 "$(kv_get "$m" MECH_LOST)"
+  t_eq "lost stderr kept apart" 3 "$(kv_get "$sb/mech.meta" BPFTRACE_LOST_STDERR)"
+  t_eq "lost gap kept apart" 3 "$(kv_get "$sb/mech.meta" BPFTRACE_LOST_GAP)"
+  t_eq "@n recorded" 8 "$(kv_get "$sb/mech.meta" BPFTRACE_N)"
+  t_eq "output size recorded" "$sz" "$(kv_get "$sb/mech.meta" BPFTRACE_OUT_BYTES)"
+  t_eq "drop rate" 0.545455 "$(kv_get "$m" MECH_DROP_RATE)"
+  t_eq "exit ok" ok "$(kv_get "$m" MECH_EXIT)"
+  t_eq "output file deleted after counting" no "$([[ -e $sb/bpftrace_out.txt ]] && echo yes || echo no)"
+  t_eq "sample kept" 5 "$(wc -l < "$sb/bpftrace_out.sample.txt" | tr -d ' ')"
+  t_ok "sanity passes" mech_sanity "$sb"
+  t_die "stats twice (file gone)" mech_stats "$sb"
+  t_eq "csv columns" "bpftrace_lost_stderr:BPFTRACE_LOST_STDERR:count
+bpftrace_lost_gap:BPFTRACE_LOST_GAP:count" "$(mech_csv_columns)"
+  # gap never negative; sample capped at 1000 lines
+  gb="$BT/b/g"; mkdir -p "$gb"; : > "$gb/mech.meta"
+  { echo BPFTRACE_READY; seq 1 1500 | awk '{ print 5000+$1, 9, 2, 0 }'; echo "@n: 1200"; } > "$gb/bpftrace_out.txt"
+  : > "$gb/bpftrace.err"
+  mech_stats "$gb"
+  t_eq "events 1500" 1500 "$(kv_get "$gb/mech.stats" MECH_EVENTS)"
+  t_eq "gap clamped at 0" 0 "$(kv_get "$gb/mech.meta" BPFTRACE_LOST_GAP)"
+  t_eq "lost 0, notes none" none "$(kv_get "$gb/mech.stats" MECH_NOTES)"
+  t_eq "sample capped at 1000" 1000 "$(wc -l < "$gb/bpftrace_out.sample.txt" | tr -d ' ')"
+  # events but no map dump: unclean stop dies and keeps the file
+  ub="$BT/b/u"; mkdir -p "$ub"; : > "$ub/mech.meta"
+  { echo BPFTRACE_READY; echo "1 2 3 4"; } > "$ub/bpftrace_out.txt"
+  t_die "stats: events without @n dump" mech_stats "$ub"
+  t_eq "unparseable file not deleted" yes "$([[ -e $ub/bpftrace_out.txt ]] && echo yes || echo no)"
+  # nothing traced: stats pass, sanity dies
+  zb="$BT/b/z"; mkdir -p "$zb"; : > "$zb/mech.meta"; echo BPFTRACE_READY > "$zb/bpftrace_out.txt"; : > "$zb/bpftrace.err"
+  mech_stats "$zb"; t_die "sanity: 0 events" mech_sanity "$zb"
+
+  # the same plugin for the other two workloads
+  for wl in fio redis-memtier; do
+    ( source "$LAPTOP_ROOT/$wl/bpftrace/scripts/mech.sh" && [[ $MECH_NAME == bpftrace ]] && declare -F mech_csv_columns >/dev/null ) && ok || bad "$wl bpftrace mech.sh"
+  done
+  # run_workload.sh policy: wide only, no --smoke, alone
+  t_ok  "policy: bpftrace wide alone" bpftrace_policy bpftrace 0 wide
+  t_die "policy: --smoke refused" bpftrace_policy bpftrace 1 wide
+  t_die "policy: narrow refused" bpftrace_policy bpftrace 0 narrow,wide
+  t_die "policy: mixed with ebpf refused" bpftrace_policy ebpf,bpftrace 0 wide
+  t_ok  "policy: other mechanisms untouched" bpftrace_policy perf,ebpf 1 narrow,wide
+  # the check and run scripts are syntactically valid
+  for wl in nginx-wrk2 fio redis-memtier; do
+    bash -n "$LAPTOP_ROOT/$wl/bpftrace/scripts/check.sh" && bash -n "$LAPTOP_ROOT/$wl/bpftrace/scripts/run.sh" && ok || bad "$wl bpftrace scripts syntax"
+  done
+  bash -n "$LAPTOP_ROOT/common/bpftrace_check.sh" && ok || bad "bpftrace_check.sh syntax"
+  echo "$NPASS $NFAIL" > "$T/btcount"
+)
+read -r NPASS NFAIL < "$T/btcount" 2>/dev/null || bad "bpftrace block aborted (no count file)"
+
+
 # --- ebpfstats mechanism (own subshell: its mech.sh redefines mech_*; stubbed /proc tree) ---
 (
   ES="$T/es"; mkdir -p "$ES"

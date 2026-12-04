@@ -6,6 +6,7 @@
 #   sudo bash run_workload.sh nginx --mech perf --smoke   # one cell (E1 narrow, 3 warm-ups) -> results/smoke
 #   sudo bash run_workload.sh nginx --mech perf --levels 2,3 --scopes wide
 #   sudo bash run_workload.sh nginx --mech perftrace      # perf trace alone, wide only (no --smoke; use perftrace/scripts/check.sh)
+#   sudo bash run_workload.sh nginx --mech bpftrace       # bpftrace, wide only (no --smoke; use bpftrace/scripts/check.sh)
 #   sudo bash run_workload.sh nginx --mech ebpfstats      # eBPF with bpf_stats_enabled=1 (in-kernel probe time); alone, both scopes
 #   sudo bash run_workload.sh nginx --mech perf --block 2   # second A-B-A block -> results-block2
 #   sudo bash run_workload.sh nginx --capacity 40000,44000,47000,50000   # capacity test -> <mech>/capacity
@@ -63,10 +64,11 @@ elif [[ -n $CAP_REPS_ARG || -n $CAP_TAG_ARG ]]; then
   die "--capacity-reps and --capacity-tag need --capacity"
 fi
 MECHS=${MECHS:-perf,ebpf,collector}
-# perftrace (perf trace alone) is wide only: default its scope, refuse --smoke, narrow and mixing.
-[[ $MECHS == perftrace ]] && SCOPES=${SCOPES:-wide}
+# perftrace and bpftrace are wide only: default its scope, refuse --smoke, narrow and mixing.
+[[ $MECHS == perftrace || $MECHS == bpftrace ]] && SCOPES=${SCOPES:-wide}
 SCOPES=${SCOPES:-narrow,wide}
 perftrace_policy "$MECHS" "$SMOKE" "$SCOPES"
+bpftrace_policy "$MECHS" "$SMOKE" "$SCOPES"
 ebpfstats_policy "$MECHS" "$SMOKE" "$SCOPES" "$CAPACITY"
 export CAPACITY CAPACITY_RATES CAPACITY_TAG
 case $WL in

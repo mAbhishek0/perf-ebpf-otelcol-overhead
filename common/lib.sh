@@ -223,6 +223,18 @@ perftrace_policy() {
   [[ $scopes == wide ]] || die "perftrace is wide only (--scopes wide); got '$scopes'"
 }
 
+# bpftrace_policy MECHS SMOKE SCOPES — what run_workload.sh allows for the
+# bpftrace mechanism (second eBPF tool, wide only). Other mechanisms pass.
+# Same rules as perftrace: --smoke runs an E1 narrow cell, so the shakedown is
+# <workload>/bpftrace/scripts/check.sh instead.
+bpftrace_policy() {
+  local mechs=$1 smoke=$2 scopes=$3
+  [[ ,$mechs, == *,bpftrace,* ]] || return 0
+  [[ $mechs == bpftrace ]] || die "bpftrace must be run on its own (--mech bpftrace), not with other mechanisms"
+  (( ! smoke )) || die "bpftrace has no smoke cell (--smoke runs E1 narrow); run <workload>/bpftrace/scripts/check.sh instead"
+  [[ $scopes == wide ]] || die "bpftrace is wide only (--scopes wide); got '$scopes'"
+}
+
 # ebpfstats_policy MECHS SMOKE SCOPES — what run_workload.sh allows for the
 # ebpfstats mechanism (eBPF with kernel.bpf_stats_enabled=1). Both scopes,
 # --smoke and --block 2 are fine; it must run alone, because the sysctl is
