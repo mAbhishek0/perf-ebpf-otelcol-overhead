@@ -333,3 +333,31 @@ Change every place in this list, from the adversarial review:
 - **Coverage:** item 1 is Task 4 (+ 8); item 2 Task 11; item 3 Task 2; item 4 Task 5; item 5 was done on 2026-12-04; item 6 Task 7; item 7 Task 12; item 8 Task 6; item 9 Task 9; item 10 Tasks 14 and 16. The pre-registration is Task 1 and the release Task 13.
 - **Names used across tasks:** `mech_csv_columns`, `mech_window_open`, `mech_window_close`, `BPF_STATS_ENABLED`, `perftrace_calls`, `bpf_run_time_ns`, `bpf_run_cnt`, `--capacity-reps`, `--capacity-tag`, and the `mech_diff_stats.py` CLI. Each is defined in exactly one task and used with the same name later.
 - **Known gaps, stated rather than hidden:** the bpftrace version is unknown until Step 0 of Task 7. The memtier source has not yet been read for Task 10. The sup-p test's run time with a 21-point θ grid is an estimate (seconds per test).
+
+### Task 14: Item 9 follow-up, the open-loop redis arm (added 2026-12-04)
+
+**Why:** the pre-registered decision rule (Task 9) fired on perf wide E4: Bound 2 moves its p99 ratio by +33.73 percentage points against a half-effect of 26.28 points, with a Monte Carlo standard error of 0.01 points. The pre-registration therefore requires an open-loop arm, reported as a labelled sensitivity arm. Eight further triggers are on cells whose effect is near 0, where the rule is degenerate; they are reported, not run.
+
+**Scope:** two cells, perf wide E4 and perf narrow E4 (the second as a control with almost no effect), at 20000 req/s, two blocks. This is about 1 h per block on one spare night.
+
+**Files:**
+- Create: `redis-openloop/client/olredis.c` (+ `Makefile`), `redis-openloop/workload.sh`, `redis-openloop/perf/scripts/{mech.sh,run.sh}`, `redis-openloop/perf/docs/README.md`, `redis-openloop/README.md`, `redis-openloop/tests/test_openloop.sh`
+- Modify: `run_workload.sh` (accept workload `redis-ol` mapped to `redis-openloop/`), `install_build.sh` (build the client with a pinned compiler flag set and record its sha256 in provenance)
+
+**Design:**
+- **The client.** A single-threaded C program using epoll. It holds 50 connections to redis, the same as memtier.
+- **Scheduling.** Each connection sends GET or SET in memtier's ratio, with the same key space and value size as `redis-memtier/workload.sh`, at a fixed per-connection interval of 50 ÷ rate seconds. Send times are computed from a schedule that is fixed in advance, independent of replies, so the client is open-loop.
+- **Pipelining.** A connection may have several requests in flight (pipelining). The pipeline depth is capped at 64 per connection, and each refused send is counted as a "late send", never silently dropped.
+- **Latency.** Each request's latency runs from its **scheduled** send time to its reply. All latencies are kept in memory: 2.4 million values at 20000 req/s for 120 s.
+- **Output.** At the end the client writes JSON with the count, the achieved rate, p50, p99, p999, max, the late-send count and the window start and end.
+- **Plugin.** `redis-openloop/workload.sh` sources `redis-memtier/workload.sh` for the container and preflight, and overrides only `wl_measure` and `wl_parse`. The CSV columns stay the same names, plus one column, `ol_late_sends`.
+- **Run ids.** They start with `L_redisol_…`, so nothing collides with memtier's results.
+
+- [ ] **Step 1:** Write the client, with unit tests in `redis-openloop/tests/test_openloop.sh`:
+  - its schedule generator gives exactly rate × duration sends;
+  - its percentile code matches a known list;
+  - a fake server that replies after a fixed 5 ms delay gives latency of about 5 ms at a low rate. At a rate above what the fake server can serve, latency must grow over time; that growth is the open-loop property.
+- [ ] **Step 2:** Write the plugin and wire it into `run_workload.sh`. Run the gate (0 changed files).
+- [ ] **Step 3: Laptop validation (user, about 30 min).** `sudo bash redis-openloop/check.sh` runs untraced at 2500 and 20000 req/s, once with memtier and once with the client. Pass if both reach the rate within 1 %, p50 agrees within 10 %, and late sends are 0.
+- [ ] **Step 4: Laptop runs (user):** `sudo bash run_workload.sh redis-ol --mech perf --levels 4`, then the same with `--block 2`.
+- [ ] **Step 5 (here):** Run `twoblock_stats` for the two cells, and compare the open-loop p99 ratio of perf wide E4 with memtier's ratio and with Bounds 1 and 2. Write a README timeline entry. The paper reports the result as a sensitivity arm.
