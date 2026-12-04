@@ -38,8 +38,8 @@ If the tracer, its BPF programs or the stats flag is missing during a traced run
 ## How to run (on the laptop, as root, from the repository root)
 
 1. `git pull`
-2. Background check, once (about 70 seconds, idle host; needs `bpftool`): `sudo bash common/bpf_bg_check.sh`. It writes `logs/bpf-bg_<time>.txt`.
-3. Shakedown (narrow and wide at E1 and E4, a few minutes): `sudo bash fio/ebpfstats/scripts/check.sh`. Its summary is `logs/ebpfstats-check_fio_<time>.txt`; per run it prints events, lost, `bpf_run_time_ns`, `bpf_run_cnt`, in-kernel cores and `bpf_stats_enabled`. Check that the numbers are not zero and that the in-kernel cores are plausible.
+2. Background check, once (about 70 seconds, idle host; needs `bpftool`): `sudo bash common/bpf_bg_check.sh`. It writes `logs/bpf-bg_<time>.txt`. It stops the desktop session and background services by itself first, so the idle background matches the measured runs, and restores them at the end.
+3. Shakedown (narrow and wide at E1 and E4, a few minutes): `sudo bash fio/ebpfstats/scripts/check.sh`. Its summary is `logs/ebpfstats-check_fio_<time>.txt`; per run it prints events, lost, `bpf_run_time_ns`, `bpf_run_cnt`, in-kernel cores and `bpf_stats_enabled`. Check that the numbers are not zero and that the in-kernel cores are plausible. The check stops the desktop session and background services by itself and restores them at the end.
 4. Block 1: `sudo bash run_workload.sh fio --mech ebpfstats`
 5. Block 2 (another night): `sudo bash run_workload.sh fio --mech ebpfstats --block 2`
 

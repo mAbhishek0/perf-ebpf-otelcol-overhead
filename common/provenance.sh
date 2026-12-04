@@ -29,6 +29,7 @@ provenance_write() {
   kv_put "$f.partial" BIOS_VERSION "$(_prov_cmd cat /sys/class/dmi/id/bios_version)"
   kv_put "$f.partial" PERF_VERSION "$(_prov_cmd perf --version)"
   kv_put "$f.partial" BCC_VERSION "$(_prov_cmd "${EBPF_PYTHON:-python3}" -c 'import bcc; print(bcc.__version__)')"
+  kv_put "$f.partial" BPFTRACE_VERSION "$(_prov_cmd bpftrace --version)"
   kv_put "$f.partial" PYTHON_VERSION "$(_prov_cmd "${EBPF_PYTHON:-python3}" --version)"
   kv_put "$f.partial" OTELCOL_VERSION "$(_prov_cmd "${OTELCOL_BIN:-/opt/otelcol/otelcol-contrib}" --version)"
   kv_put "$f.partial" WRK2_SHA256 "$(_prov_cmd sha256sum "${WRK2_BIN:-/usr/local/bin/wrk2}")"

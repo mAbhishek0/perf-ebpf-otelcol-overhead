@@ -21,7 +21,7 @@ Each run records `perftrace_calls` (a count): the total of the `calls` column of
 ## How to run (on the laptop, as root, from the repository root)
 
 1. `git pull`
-2. Shakedown, instead of `--smoke` (wide scope at E1 and E4, about 5 minutes): `sudo bash fio/perftrace/scripts/check.sh`. Its summary is `logs/perftrace-check_fio_<time>.txt`; it prints events, lost, drop rate, `perftrace_calls` and `DETACH_S` (seconds for `perf trace` to stop) per run.
+2. Shakedown, instead of `--smoke` (wide scope at E1 and E4, about 5 minutes): `sudo bash fio/perftrace/scripts/check.sh`. Its summary is `logs/perftrace-check_fio_<time>.txt`; it prints events, lost, drop rate, `perftrace_calls` and `DETACH_S` (seconds for `perf trace` to stop) per run. The check stops the desktop session and background services by itself and restores them at the end (run it from a text console or ssh; the desktop goes away while it runs).
 3. Block 1: `sudo bash run_workload.sh fio --mech perftrace`
 4. Block 2 (another night): `sudo bash run_workload.sh fio --mech perftrace --block 2`
 

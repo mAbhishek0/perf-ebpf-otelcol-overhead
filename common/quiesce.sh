@@ -5,10 +5,12 @@
 # Which services were active is saved to state/quiesced.env before anything is
 # stopped, so the restore — from the EXIT trap, or from revert.sh after a
 # crash — starts exactly those and nothing else. gdm is started last.
+# unattended-upgrades is stopped too (preflight refuses while it is active; a
+# kernel bump mid-study breaks BTF and perf matching) and restarted afterwards.
 # Opt out with QUIESCE=0 (then preflight refuses while noise is present).
 
 # Sockets/paths listed so they cannot re-activate a stopped service mid-run.
-QUIESCE_SERVICES="tlp fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth nvidia-powerd power-profiles-daemon smartmontools gdm"
+QUIESCE_SERVICES="tlp fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth nvidia-powerd power-profiles-daemon smartmontools unattended-upgrades gdm"
 QUIESCE_APPS="firefox chrome brave Telegram gnome-software localsearch-ext localsearch-3 tracker-miner-fs-3 tracker-extract-3"
 QFILE="${STATE_DIR}/quiesced.env"
 
