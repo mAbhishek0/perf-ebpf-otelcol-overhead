@@ -22,9 +22,10 @@ All results, scripts and documents here feed a paper the user will submit for pe
   - **The collector E3 bump:** narrowed to low untraced baselines.
   - **redis's second level:** still open.
   - **Coordinated omission:** the pre-registered rule fired on perf wide E4, so the open-loop arm (Task 14) must run.
+- **Check chain run 2026-12-04 (README timeline 99).** The nginx and fio checks and the background BPF check passed. All four redis checks were refused, because `docker pull redis:7.4` had fetched a new build. Fixed in `d8fe8f2d`: `install_build.sh` pins images by the ids in `config.env`, and `bench_detach` now exits with the unit's result, so a failed check stops the `&&` chain. Neither fix has run on the laptop yet.
 - **Next on the laptop (user).**
-  - First, run the check chain as one `systemd-run` unit. The checks stop the desktop, so a desktop terminal would die. The command is below.
-  - Then push the logs and read them here.
+  - `git pull --rebase`, then `sudo bash install_build.sh`, then only the four redis checks as one chain (the command is in README timeline 99).
+  - Then push the logs and read them here. If the chain stops at the first check with "no result from unit", the `ExecStopPost` hook is at fault.
 - **The check chain** (`git pull --rebase`, then `sudo bash install_build.sh`, then):
 
   `sudo systemd-run --unit=bench-chain --collect -p WorkingDirectory="$PWD" bash -c 'bash nginx-wrk2/perftrace/scripts/check.sh && bash fio/perftrace/scripts/check.sh && bash redis-memtier/perftrace/scripts/check.sh && bash common/bpf_bg_check.sh && bash nginx-wrk2/ebpfstats/scripts/check.sh && bash fio/ebpfstats/scripts/check.sh && bash redis-memtier/ebpfstats/scripts/check.sh && bash nginx-wrk2/bpftrace/scripts/check.sh && bash fio/bpftrace/scripts/check.sh && bash redis-memtier/bpftrace/scripts/check.sh && bash redis-openloop/check.sh'`
