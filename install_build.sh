@@ -9,6 +9,8 @@
 #                      (the same source and install path Platform S used)
 #   memtier_benchmark  built from github.com/RedisLabs/memtier_benchmark at its
 #                      newest release tag, by the README's autoreconf/configure/make
+#   olredis            the open-loop redis client of this repo (redis-openloop/client)
+#                      -> /usr/local/bin/olredis, with a build stamp
 #   otelcol-contrib    upstream release tarball, pinned to 0.161.0 to match
 #                      Platform S, into /opt/otelcol (the tarball rather than
 #                      the .deb, because the .deb installs and starts a systemd
@@ -133,6 +135,43 @@ else
   )
 fi
 memtier_benchmark --version 2>&1 | head -1
+
+# ---------- olredis (open-loop redis client, this repo) ----------
+# redis-openloop/client/olredis.c -> /usr/local/bin/olredis. Plain gcc first,
+# then the gnu11 -fpermissive fallback (as above). A stamp file records the
+# source hash, compiler and flags, so the binary's provenance is traceable: the
+# run's provenance file also records the binary's own sha256 (OLREDIS_SHA256).
+OLREDIS_STAMP=/usr/local/share/olredis-build
+OLREDIS_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redis-openloop/client"
+OLREDIS_SRC_SHA="$(sha256sum "$OLREDIS_SRC/olredis.c" | cut -d' ' -f1)"
+olredis_works() {  # a real schedule and percentile run, no server needed
+  [[ "$("$1" --dry-schedule --rate 100 --duration 2 2>&1)" == *'"sends": 200'* ]]
+}
+if [[ -f "$OLREDIS_STAMP" ]] && grep -q "source_sha256=$OLREDIS_SRC_SHA" "$OLREDIS_STAMP" \
+   && [[ -x /usr/local/bin/olredis ]] && olredis_works /usr/local/bin/olredis; then
+  log "olredis already installed and current: /usr/local/bin/olredis"
+else
+  log "building olredis"
+  O="$BUILD/olredis"; mkdir -p "$O"; cp "$OLREDIS_SRC/olredis.c" "$OLREDIS_SRC/Makefile" "$O/"
+  OL_CC="gcc"
+  if ! make -C "$O" CC="$OL_CC" CFLAGS="-O2 -Wall -Wextra"; then
+    echo "plain build failed; retrying with CC='$LEGACY_CC'"
+    make -C "$O" clean || true
+    OL_CC="$LEGACY_CC"
+    make -C "$O" CC="$OL_CC" CFLAGS="-O2 -Wall -Wextra"
+  fi
+  olredis_works "$O/olredis" || { echo "olredis built but fails its schedule test" >&2; exit 1; }
+  install -m 0755 "$O/olredis" /usr/local/bin/olredis
+  mkdir -p "$(dirname "$OLREDIS_STAMP")"
+  {
+    echo "source_sha256=$OLREDIS_SRC_SHA"
+    echo "binary_sha256=$(sha256sum /usr/local/bin/olredis | cut -d' ' -f1)"
+    echo "compiler=$OL_CC ($($OL_CC --version | head -1))"
+    echo "cflags=-O2 -Wall -Wextra"
+  } > "$OLREDIS_STAMP"
+fi
+olredis_works /usr/local/bin/olredis || { echo "installed olredis fails its schedule test" >&2; exit 1; }
+echo "olredis OK (/usr/local/bin/olredis): $(sha256sum /usr/local/bin/olredis | cut -c1-16)…"
 
 # ---------- otelcol-contrib ----------
 OTELCOL_BIN="$OTELCOL_DIR/otelcol-contrib"
