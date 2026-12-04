@@ -2,6 +2,7 @@
 """Unit tests for analysis/mech_diff_stats.py: python3 -I analysis/test_mech_diff_stats.py"""
 import math
 import os
+import random
 import sys
 import tempfile
 import unittest
@@ -72,17 +73,6 @@ class T(unittest.TestCase):
         self.assertGreater(hi, math.log(2))
         self.assertGreater(lo, 0.0)
 
-    def test_ci_unbounded_side(self):
-        # nginx wide E4 p99 (perf versus eBPF): perf has an outlier run (256.77), its own CI
-        # reaches e^4, and sup-p plateaus above 0.05 for every negative delta
-        ca = [([4.97, 5.02], [5.09, 4.8, 5.34, 5.04, 5.49, 5.17]),
-              ([4.86, 4.85], [5.28, 256.77, 5.41, 5.32, 5.46, 5.3])]
-        cb = [([5.09, 5.13], [6.25, 5.99, 5.35, 6.08, 5.49, 5.76]),
-              ([4.87, 4.84], [6.88, 6.01, 6.74, 5.35, 6.53, 5.83])]
-        lo, hi = m.diff_ci(ca, cb)
-        self.assertEqual(lo, -math.inf)
-        self.assertTrue(0.96 < hi < 20)
-
     def test_check_mode_roundtrip(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "x.csv")
@@ -97,12 +87,60 @@ class T(unittest.TestCase):
                 m.emit(files, check=True)
             self.assertNotEqual(cm.exception.code, 0)
 
-    def test_grid_spans_union_of_cis(self):
-        ca, cb = cell([0.99, 1.01], [4.0] * 6), cell([0.99, 1.01], [2.0] * 6)
-        g = m.theta_grid(ca, cb)
+    def test_nuisance_grid_is_intersection(self):
+        cis = ((0.0, 1.0), (0.2, 0.9))
+        g = m.nuisance_grid(cis, 0.5)        # [0, 1] n [0.7, 1.4] = [0.7, 1.0]
         self.assertEqual(len(g), 21)
-        self.assertAlmostEqual(g[0], min(ns.perm_ci(ca)[0], ns.perm_ci(cb)[0]), places=12)
-        self.assertAlmostEqual(g[-1], max(ns.perm_ci(ca)[1], ns.perm_ci(cb)[1]), places=12)
+        self.assertAlmostEqual(g[0], 0.7)
+        self.assertAlmostEqual(g[-1], 1.0)
+        self.assertEqual(m.nuisance_grid(cis, 3.0), [])
+        self.assertEqual(m.bb_p(None, None, 3.0, cis), m.GAMMA)   # empty set: p = gamma
+
+    FIX_A = [([0.99, 1.01], [4 * x for x in (0.98, 0.99, 1.0, 1.0, 1.01, 1.02)]),
+             ([1.0, 1.02], [4 * x for x in (0.97, 0.99, 1.0, 1.01, 1.01, 1.03)])]
+    FIX_B = [([0.98, 1.0], [2 * x for x in (0.99, 0.99, 1.0, 1.0, 1.02, 1.02)]),
+             ([1.01, 1.0], [2 * x for x in (0.98, 1.0, 1.0, 1.01, 1.02, 1.03)])]
+
+    def test_p_at_estimate_is_one_and_ci_contains_estimate(self):
+        # at delta = D_obs the observed statistic is exactly 0, so every p(theta, delta) is 1
+        # (counted as |D*| >= 0 - tolerance), and the nuisance set holds the true thetas
+        ca, cb = self.FIX_A, self.FIX_B
+        cis = m.nuisance_ci(ca, cb)
+        est = m.cell_obs(ca, 0.0) - m.cell_obs(cb, 0.0)
+        self.assertEqual(m.bb_p(ca, cb, est, cis), 1.0)
+        lo, hi = m.diff_ci(ca, cb, cis=cis)
+        self.assertLessEqual(lo, est)
+        self.assertLessEqual(est, hi)
+        self.assertTrue(lo < math.log(2) < hi)
+
+    def test_edge_scan(self):
+        # monotone: p = 1 up to 1.0, then 0.001; crossing found to 1e-6
+        v, note = m._edge(lambda x: 1.0 if x <= 1.0 else 0.001, 0.0, +1)
+        self.assertAlmostEqual(v, 1.0, places=5)
+        self.assertEqual(note, "")
+        # plateau above alpha at the end of the scan range: unbounded, no number
+        v, note = m._edge(lambda x: 0.3, 0.0, -1)
+        self.assertEqual(v, -math.inf)
+        self.assertEqual(note, "unbounded")
+        # p dips below alpha near 0.5 but is back above at 2.0: outermost crossing used, flagged
+        f = lambda x: 0.001 if 0.45 < x < 0.7 else (1.0 if x <= 2.0 else 0.001)
+        v, note = m._edge(f, 0.0, +1)
+        self.assertAlmostEqual(v, 2.0, places=5)
+        self.assertEqual(note, "nonmonotone")
+
+    def test_validity_under_null(self):
+        # H0: theta_A = theta_B = 0.3 (log), log-normal run noise sigma 0.03, 2 blocks of 2 A + 6 B.
+        # The Berger-Boos test has size <= 0.05; require a rejection rate <= 0.07 over 200 data sets.
+        rng = random.Random(20261204)
+
+        def bracket(theta):
+            return ([math.exp(rng.gauss(0, 0.03)) for _ in range(2)],
+                    [math.exp(0.3 + rng.gauss(0, 0.03)) for _ in range(6)])
+        rej = 0
+        for _ in range(200):
+            ca, cb = [bracket(0.3) for _ in range(2)], [bracket(0.3) for _ in range(2)]
+            rej += m.bb_p(ca, cb, 0.0, m.nuisance_ci(ca, cb)) < 0.05
+        self.assertLessEqual(rej / 200, 0.07, rej)
 
     def test_two_sided_tail_count_matches_brute_force(self):
         a = sorted([0.1, -0.3, 0.5, 0.0, 0.2])

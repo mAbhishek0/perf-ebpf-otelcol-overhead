@@ -26,7 +26,7 @@ independent. In a simulation such a pooled permutation test rejected a true
 null in 27 % of trials at a nominal 5 % (docs/plans/2026-12-03-revision-plan.md,
 item 3). That test was rejected for this reason.
 
-Method (sup-p randomization test, inverted for the confidence interval).
+Method (sup-p randomization test with a Berger-Boos nuisance set, inverted for the CI).
   Null        delta = delta0, with the effect of mechanism A, theta, unknown
               (a nuisance parameter, one that the test is not about). The
               effect of B is then theta - delta0. Mechanism A's B runs are
@@ -43,37 +43,73 @@ Method (sup-p randomization test, inverted for the confidence interval).
   Observed    The identity arrangement of the shifted data, which equals
               D_obs - delta0 exactly (D_obs = R_A - R_B). A unit test asserts
               this identity.
-  p(theta)    Two-sided, with exactly the convention of
-              nginx_stats.strata_perm_p: the fraction of D* with
-              |D*| >= |observed| (centred at 0, tolerance 1e-12; p = 1 when
-              the observed value is 0). It is NOT centred at the median of
-              D*, which is how the sketch in the task brief was written; the
-              null already has its location fixed by the shifts, as in
-              nginx_stats.
-  p           sup over a grid of 21 theta values of p(theta). The grid spans
-              the union of the two mechanisms' own 95 % CIs for R (from
-              nginx_stats.perm_ci), so it covers every effect size the data
-              support. The grid bounds are written to the output.
-  CI          Inversion: the set of delta0 with sup-p >= 0.05, found by
-              bisection to 1e-6 in log space. The test is valid but
-              conservative (a sup over a nuisance parameter), so the CI
-              over-covers. When the grid is wide (one mechanism has an
-              outlier-driven CI) sup-p can stay >= 0.05 for every delta on one
-              side; that side is then unbounded and is written as -100 % or
-              inf in the outputs.
+  p(theta, delta0)  Two-sided, centred at 0: the fraction of D* with
+              |D*| >= |observed| (tolerance 1e-12; 1 when the observed value is
+              0), the convention of nginx_stats.strata_perm_p. Centring at 0
+              is right because after the (theta, delta0) shifts the null value
+              of the statistic is exactly 0, and |observed| is its distance
+              from that value. The median of D* is NOT 0 (the null is skewed:
+              2 baselines against 6 traced runs), so centring at the median
+              would measure distance from the wrong point and could exclude
+              the estimate from its own confidence interval.
+  Nuisance    Berger & Boos (1994, J. Amer. Statist. Assoc. 89:1012-1016).
+              A supremum over all theta is too conservative (a wide union grid
+              made some CI sides unbounded, an artifact of that grid).
+              Instead the supremum is taken over a confidence set for theta
+              and the confidence level is paid back as an addition to p. The
+              set is C(delta0) = CI_A(1 - g/2) intersected with
+              (CI_B(1 - g/2) + delta0): CI_A and CI_B are each mechanism's own
+              per-cell CI by test inversion (the method of nginx_stats.perm_ci,
+              at level 1 - g/2); under delta = delta0, theta lies in CI_A and
+              theta - delta0 lies in CI_B, so by Bonferroni C(delta0) holds the
+              true theta with probability >= 1 - g. Then
+                  p(delta0) = min(1, max over a 21-point equally spaced grid
+                              on C(delta0) of p(theta, delta0)  +  g),
+              and p(delta0) = g if C(delta0) is empty. This test has size at
+              most alpha (Berger & Boos 1994). The grid is a discretisation of
+              the supremum, so the guarantee holds for the grid up to its
+              resolution; a seeded simulation (test_validity_under_null)
+              checks the rejection rate. The grid bounds recorded per test
+              (theta_lo, theta_hi) are those of C(0), the set used for the
+              p-value (delta0 = 0); the CI inversion evaluates other delta0
+              with their own C(delta0). They are empty when C(0) is empty.
+  g           g = 0.005, not the 0.001 first asked for. With two blocks the
+              smallest attainable p of one mechanism's test is 1/784 = 0.00128,
+              so a per-mechanism CI at level 1 - g/2 with g/2 = 0.0005 can
+              never exclude any theta: it would be the whole line. g/2 must
+              exceed 1/784 (and 2/784 to be safe against a tie); g = 0.005
+              gives g/2 = 0.0025, which is above 1/784. mech_ci raises
+              ValueError if a CI of the set is unbounded; none was. The price
+              is that p can never be below g, so the smallest p is about 0.0063.
+  CI          By inversion on delta0: the set of delta0 with p(delta0) >= 0.05.
+              Each side is found by first scanning p on 40 equally spaced
+              points over est +- 4 (log scale), taking the outermost point
+              with p >= 0.05, and bisecting to 1e-6 between it and the next
+              point. If p re-enters above 0.05 beyond an earlier crossing, the
+              outermost crossing is used and the row is flagged in ci_note
+              (nonmonotone). If p is still >= 0.05 at est +- 4 the side is
+              unbounded: the CSV field is empty, ci_note says "unbounded" and
+              the markdown prints "unbounded"; no number is invented.
   Family      F1 = perf versus eBPF: 3 workloads x 2 scopes x 4 levels x 4
               metrics (workload CPU, p50, p99, p999) = 96 tests, one
               Benjamini-Hochberg correction over all 96 (--workload all, the
-              default). F2 = perftrace versus eBPF, wide scope: 3 x 4 x 4 = 48
-              tests. F3 = bpftrace versus eBPF, wide scope: 48 tests. BH is
-              applied inside a family only. Throughput is a manipulation check
-              and is not tested. The collector is in no family.
+              default; it writes the F1 file names). F2 = perftrace versus
+              eBPF, wide scope: 3 x 4 x 4 = 48 tests. F3 = bpftrace versus
+              eBPF, wide scope: 48 tests. BH is applied inside a family only.
+              A single-workload run writes files with a _perwl suffix and its
+              q is a per-workload BH, not the family. Throughput is a
+              manipulation check and is not tested. The collector is in no
+              family.
   Verdict     "no detectable effect" if q >= 0.05; "within floor" if q < 0.05
-              but |difference| is below the existing two-block noise floor
-              (2 x single-run SD x sqrt((1/6 + 1/2) / 2), from the baseline
-              pairs of the two mechanisms of the pair, both blocks, in this
-              workload); otherwise "effect". The floor is that of ONE
-              mechanism's estimate and is not enlarged for a difference of two.
+              but |difference| is below the noise floor; otherwise "effect".
+              Floor = sqrt(2) x 2 x single-run SD x sqrt((1/6 + 1/2) / 2): the
+              existing two-block floor of ONE mechanism's estimate, scaled by
+              sqrt(2) because a difference of two independent estimates has
+              sqrt(2) times the noise. The single-run SD comes from the
+              baseline pairs of the two mechanisms of the pair, both blocks,
+              in this workload: 32 pairs (2 mechanisms x 8 cells x 2 blocks),
+              not the 48 pairs (three mechanisms) behind the floor table of
+              the paper, so these floors differ from the paper's.
 
 Chosen after the data were seen, 2026-12-04: the method of item 3 replaced a
 pooled test found invalid by simulation (docs/plans/2026-12-04-preregistration.md,
@@ -99,11 +135,13 @@ ALPHA = ns.ALPHA
 EPS = 1e-12
 GRID_N = 21
 CI_TOL = 1e-6
-MAX_FAR = 32.0  # beyond est +- 32 in log space a CI side is reported as unbounded
+GAMMA = 0.005   # Berger-Boos level (see docstring: 0.001 cannot give bounded CIs)
+SCAN = 4.0     # CI scan range around the estimate (log scale)
+SCAN_N = 40    # scan points per side
 WORKLOAD_ORDER = ["nginx", "fio", "redis"]
 FAMILY_NAME = {("perf", "ebpf"): "F1", ("perftrace", "ebpf"): "F2", ("bpftrace", "ebpf"): "F3"}
 COLS = ["scope", "level", "metric", "est_A_pct", "est_B_pct", "diff_pct", "ci_lo_pct", "ci_hi_pct",
-        "p", "q_bh", "verdict", "theta_lo", "theta_hi"]
+        "p", "q_bh", "verdict", "theta_lo", "theta_hi", "ci_note"]
 bh = ns.bh
 
 
@@ -173,51 +211,103 @@ def diff_p(cell_A, cell_B, delta, theta_grid):
     return max(p_at(cell_A, cell_B, delta, th) for th in theta_grid)
 
 
-def theta_grid(cell_A, cell_B):
-    """GRID_N equally spaced points over the union of both mechanisms' own 95 % CIs."""
-    loa, hia = ns.perm_ci(cell_A)
-    lob, hib = ns.perm_ci(cell_B)
-    lo, hi = min(loa, lob), max(hia, hib)
-    return [lo + (hi - lo) * i / (GRID_N - 1) for i in range(GRID_N)]
-
-
-def diff_ci(cell_A, cell_B, alpha=ALPHA, grid=None):
-    """95 % CI of delta = R_A - R_B by inversion: the delta with diff_p >= alpha."""
-    grid = theta_grid(cell_A, cell_B) if grid is None else grid
-    est = cell_obs(cell_A, 0.0) - cell_obs(cell_B, 0.0)
-
-    def p(d):
-        return diff_p(cell_A, cell_B, d, grid)
+def mech_ci(cell, alpha):
+    """One mechanism's own CI for R at level 1 - alpha, by test inversion
+    (nginx_stats.perm_ci's method with a variable level). Raises ValueError if a
+    side is unbounded (the level is finer than the smallest attainable p)."""
+    est = ns.strata_perm_p(cell)[1]
 
     def edge(sign):
-        # sup-p can plateau above alpha for ever (a wide theta grid contains values at which
-        # the data cannot tell the effects apart): then that side of the CI is unbounded.
-        far = 4.0
-        while p(est + sign * far) >= alpha:
+        far = 3.0
+        while ns.strata_perm_p(cell, est + sign * far)[0] >= alpha:
             far *= 2
-            if far > MAX_FAR:
-                return sign * math.inf
+            if far > 48:
+                raise ValueError("per-mechanism CI unbounded at alpha=%g" % alpha)
         out_pt, in_pt = est + sign * far, est
         while abs(out_pt - in_pt) > CI_TOL:
             mid = (out_pt + in_pt) / 2
-            if p(mid) < alpha:
+            if ns.strata_perm_p(cell, mid)[0] < alpha:
                 out_pt = mid
             else:
                 in_pt = mid
         return (out_pt + in_pt) / 2
-
     return edge(-1), edge(+1)
+
+
+def nuisance_ci(cell_A, cell_B, gamma=GAMMA):
+    """The two per-mechanism CIs at level 1 - gamma/2 that define C(delta0)."""
+    return mech_ci(cell_A, gamma / 2), mech_ci(cell_B, gamma / 2)
+
+
+def nuisance_grid(cis, delta, n=GRID_N):
+    """n equally spaced theta on C(delta) = CI_A intersect (CI_B + delta); [] if empty."""
+    (la, ha), (lb, hb) = cis
+    lo, hi = max(la, lb + delta), min(ha, hb + delta)
+    if lo > hi:
+        return []
+    return [lo + (hi - lo) * i / (n - 1) for i in range(n)]
+
+
+def bb_p(cell_A, cell_B, delta, cis, gamma=GAMMA):
+    """Berger-Boos p of delta: min(1, sup over C(delta) of p + gamma); gamma if C is empty."""
+    grid = nuisance_grid(cis, delta)
+    if not grid:
+        return gamma
+    return min(1.0, diff_p(cell_A, cell_B, delta, grid) + gamma)
+
+
+def _edge(pfun, est, sign, alpha=ALPHA):
+    """One CI side by scan then bisection. Returns (value, note); value is +-inf if
+    p >= alpha at est +- SCAN, note flags a p that re-enters above alpha."""
+    pts = [est + sign * SCAN * i / SCAN_N for i in range(1, SCAN_N + 1)]
+    ps = [pfun(x) for x in pts]
+    inside = [i for i, v in enumerate(ps) if v >= alpha]
+    if inside and max(inside) == SCAN_N - 1:
+        return sign * math.inf, "unbounded"
+    if inside:
+        last = max(inside)
+        in_pt, out_pt = pts[last], pts[last + 1]
+        note = "nonmonotone" if any(v < alpha for v in ps[:last]) else ""
+    else:
+        in_pt, out_pt, note = est, pts[0], ""
+    while abs(out_pt - in_pt) > CI_TOL:
+        mid = (out_pt + in_pt) / 2
+        if pfun(mid) < alpha:
+            out_pt = mid
+        else:
+            in_pt = mid
+    return (out_pt + in_pt) / 2, note
+
+
+def diff_ci_ex(cell_A, cell_B, alpha=ALPHA, cis=None):
+    """(lo, hi, note) of delta = R_A - R_B by inversion of the Berger-Boos p."""
+    cis = nuisance_ci(cell_A, cell_B) if cis is None else cis
+    est = cell_obs(cell_A, 0.0) - cell_obs(cell_B, 0.0)
+
+    def pf(d):
+        return bb_p(cell_A, cell_B, d, cis)
+    lo, n1 = _edge(pf, est, -1, alpha)
+    hi, n2 = _edge(pf, est, +1, alpha)
+    return lo, hi, ";".join(x for x in (n1, n2) if x)
+
+
+def diff_ci(cell_A, cell_B, alpha=ALPHA, cis=None):
+    """95 % CI (lo, hi) of delta = R_A - R_B; +-inf marks an unbounded side."""
+    return diff_ci_ex(cell_A, cell_B, alpha, cis)[:2]
 
 
 def test_cell_pair(cell_A, cell_B):
     """All numbers for one cell and metric: estimates, p (delta = 0), CI, grid bounds."""
-    grid = theta_grid(cell_A, cell_B)
+    cis = nuisance_ci(cell_A, cell_B)
     ra, rb = cell_obs(cell_A, 0.0), cell_obs(cell_B, 0.0)
-    lo, hi = diff_ci(cell_A, cell_B, grid=grid)
+    lo, hi, note = diff_ci_ex(cell_A, cell_B, cis=cis)
+    grid = nuisance_grid(cis, 0.0)
+    pct = lambda x: None if math.isinf(x) else 100 * math.expm1(x)
     return {"est_A_pct": 100 * math.expm1(ra), "est_B_pct": 100 * math.expm1(rb),
-            "diff_pct": 100 * math.expm1(ra - rb),
-            "ci_lo_pct": 100 * math.expm1(lo), "ci_hi_pct": 100 * math.expm1(hi),
-            "p": diff_p(cell_A, cell_B, 0.0, grid), "theta_lo": grid[0], "theta_hi": grid[-1]}
+            "diff_pct": 100 * math.expm1(ra - rb), "ci_lo_pct": pct(lo), "ci_hi_pct": pct(hi),
+            "p": bb_p(cell_A, cell_B, 0.0, cis),
+            "theta_lo": grid[0] if grid else None, "theta_hi": grid[-1] if grid else None,
+            "ci_note": note}
 
 
 # -------------------------------------------------------------------- the data
@@ -255,7 +345,7 @@ def noise_floor(cells):
             rel.append((a["A2"] - a["A1"]) / ((a["A1"] + a["A2"]) / 2))
         s = math.sqrt(sum(x * x for x in rel) / len(rel) / 2)
         fl[m] = {"n_pairs": len(rel), "sd_run_pct": 100 * s,
-                 "floor_pct": 100 * 2 * s * math.sqrt((1 / 6 + 1 / 2) / 2)}
+                 "floor_pct": 100 * 2 * s * math.sqrt((1 / 6 + 1 / 2) / 2) * math.sqrt(2)}
     return fl
 
 
@@ -304,18 +394,23 @@ def render(pair, scopes, per_wl, floors, family):
               f"({', '.join(per_wl)})" if family else
               "q_bh: per-workload BH (not the family): this run holds one workload only, "
               f"{n_all} tests; the family q needs --workload all")
-    grids = [r for rows in per_wl.values() for r in rows]
+    grids = [r for rows in per_wl.values() for r in rows if r["theta_lo"] is not None]
+    gb = (f"overall min {min(r['theta_lo'] for r in grids):.6g}, max {max(r['theta_hi'] for r in grids):.6g}"
+          if grids else "no non-empty set")
+    suffix = "" if family else "_perwl"
+    unb = sum(1 for rows in per_wl.values() for r in rows if "unbounded" in r["ci_note"])
     head = out.header(script, paths, "# ") + [
         f"# pair {a} (A) versus {b} (B); delta = R_A - R_B, R = mean over 2 blocks of log(mean traced / mean untraced)",
-        f"# scopes {','.join(scopes)}; theta grid {GRID_N} points over the union of both mechanisms' own 95 % CIs "
-        f"(log scale; bounds in columns theta_lo, theta_hi; overall min {min(r['theta_lo'] for r in grids):.6g}, "
-        f"max {max(r['theta_hi'] for r in grids):.6g})",
-        "# sup-p randomization test, two-sided as nginx_stats.strata_perm_p; CI by inversion to 1e-6; "
-        "diff_pct = 100 * (exp(delta) - 1)",
+        f"# scopes {','.join(scopes)}; Berger-Boos nuisance set C(delta0) = CI_A(1-g/2) n (CI_B(1-g/2)+delta0), "
+        f"g = {GAMMA}, {GRID_N}-point grid on it; theta_lo, theta_hi (log scale) are the grid of C(0), the set "
+        f"of the p-value ({gb})",
+        "# sup-p randomization test, two-sided as nginx_stats.strata_perm_p; CI by scan (est +- 4, 40 points) "
+        "and bisection to 1e-6; empty CI field + ci_note = unbounded; diff_pct = 100 * (exp(delta) - 1); "
+        f"floor scaled by sqrt(2) for a difference; {unb} test(s) with an unbounded CI side",
         "# " + q_note]
     files = {}
     for wl, rows in per_wl.items():
-        files[os.path.join(OUT_DIR, f"{wl}_L_mechdiff_{a}_{b}.csv")] = (
+        files[os.path.join(OUT_DIR, f"{wl}_L_mechdiff_{a}_{b}{suffix}.csv")] = (
             "\n".join(head) + "\n" + out.to_csv(rows, COLS))
         md = [f"# Platform L, {wl}: {a} versus {b}, difference of effects (generated — do not edit by hand)", ""]
         md += [h.lstrip("# ") + "  " for h in head]
@@ -326,13 +421,14 @@ def render(pair, scopes, per_wl, floors, family):
                "| metric | pairs | single-run SD % | floor % |", "|---|---|---|---|"]
         md += [f"| {m} | {floors[wl][m]['n_pairs']} | {floors[wl][m]['sd_run_pct']:.2f} | "
                f"{floors[wl][m]['floor_pct']:.2f} |" for m in ns.TESTED]
+        ci = lambda r: (f"[{ns.fmt(r['ci_lo_pct']) if r['ci_lo_pct'] is not None else 'unbounded'}, "
+                        f"{ns.fmt(r['ci_hi_pct']) if r['ci_hi_pct'] is not None else 'unbounded'}]")
         md += ["", "## Per cell", "",
                f"| scope | level | metric | {a} % | {b} % | diff % [95 % CI] | p | q | verdict |",
                "|---|---|---|---|---|---|---|---|---|"]
         md += [f"| {r['scope']} | {r['level']} | {r['metric']} | {ns.fmt(r['est_A_pct'])} | "
-               f"{ns.fmt(r['est_B_pct'])} | {ns.fmt(r['diff_pct'])} [{ns.fmt(r['ci_lo_pct'])}, "
-               f"{ns.fmt(r['ci_hi_pct'])}] | {r['p']:.2e} | {r['q_bh']:.2e} | {r['verdict']} |" for r in rows]
-        files[os.path.join(OUT_DIR, f"{wl}_L_mechdiff_{a}_{b}.md")] = "\n".join(md) + "\n"
+               f"{ns.fmt(r['est_B_pct'])} | {ns.fmt(r['diff_pct'])} {ci(r)} | {r['p']:.2e} | {r['q_bh']:.2e} | {r['verdict']} |" for r in rows]
+        files[os.path.join(OUT_DIR, f"{wl}_L_mechdiff_{a}_{b}{suffix}.md")] = "\n".join(md) + "\n"
     if family:
         fam_rows = [dict(r, workload=wl) for wl, rows in per_wl.items() for r in rows]
         files[os.path.join(OUT_DIR, f"L_mechdiff_{a}_{b}_family.csv")] = (
