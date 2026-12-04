@@ -90,11 +90,12 @@ Added 2026-11-14 (paper task 9, Background). None of these has a DOI. Each was f
 
 ## domaschka2023ebpf
 - Verified: DOI 10.1145/3578245.3584313 (Crossref; ICPE '23 Companion, pp. 311-317).
-- Read: abstract only (publisher site blocked; abstract from the Semantic Scholar record).
-- What they measured: eBPF-based approaches to tracing the workload of PostgreSQL and MySQL, compared with the databases' built-in tracing.
-- Method: TBD after full read.
-- Claim we cite: TBD after full read. From the abstract only: eBPF caused lower overhead than the built-in mechanisms, and "additional optimisation and fine-tuning is needed to further lower the performance overhead". No number may be quoted.
-- How we differ: database tracing for replay against our three-mechanism, three-workload overhead map.
+- Read: full PDF (2026-12-04). Title as printed: "Using eBPF for Database Workload Tracing: An Explorative Study" (p. 311).
+- What they measured: whether eBPF can capture database query traces for replay (RQ1), its performance impact (RQ2), and how that compares with the databases' built-in logging (RQ3) (p. 311).
+- Method: a modified BCC `dbslower` ("ANTtrail", BCC v0.26.0, uprobes and uretprobes; p. 313). AWS EC2: database on m5.large, YCSB 0.17.0 load generator on a separate c5.4xlarge (Table 2, p. 314). MySQL 8.0.30 and PostgreSQL 13.9; one YCSB instance, 50 threads, 30 min, read-heavy (90 % reads) and write-heavy (90 % writes) (Table 3, p. 315). One load level per workload. Five scenarios: Baseline, DBMS-Native, EBPF-Active (detect only), EBPF-Process, EBPF-Persist (Section 4.1, p. 314). Three runs; median and mean throughput and their percentage change (Tables 4-5, p. 316); no tests or confidence intervals. Kernel version not stated.
+- Claim we cite (checked against Tables 4-5, p. 316): median throughput loss with EBPF-Persist was 3.6 % and 9.4 % on MySQL (read-heavy, write-heavy) and 16.4 % and 12.6 % on PostgreSQL; built-in logging cost 14.2 %, 8.6 %, 21.6 % and 63.5 %. Note: the abstract says eBPF "causes lower overhead than the built-in mechanisms" and the text says "always less or equal" (p. 315), but for MySQL write-heavy Table 4 shows eBPF-Persist (9.4 %) above built-in logging (8.6 %). The conclusion softens this to "a similar or a lower impact" (Section 6, p. 317). Cite the table, not the abstract. They could not explain why EBPF-Active cost as much as EBPF-Persist (Section 4.3.3, p. 315).
+- Not measured: event loss, capacity, latency results (recorded but not reported), library comparison, in-kernel probe cost.
+- How we differ: database tracing for replay at one load level, against our three-mechanism, three-workload overhead map at four rates with exact tests.
 - Cluster: B.
 
 ## rezvani2024ispass
@@ -108,40 +109,44 @@ Added 2026-11-14 (paper task 9, Background). None of these has a DOI. Each was f
 
 ## naas2026cheops
 - Verified: DOI 10.1145/3805687.3806254 (Crossref; CHEOPS '26, pp. 1-8, April 2026).
-- Read: abstract only (publisher site blocked; abstract from the Semantic Scholar record).
-- What they measured: eBPF I/O tracing overhead on the storage I/O path, split into pipeline stages.
-- Method: TBD after full read (the abstract says components are enabled step by step to isolate each cost).
-- Claim we cite: TBD after full read. From the abstract only: overhead depends heavily on the workload, up to 41 % for small I/O requests at high concurrency; userspace event retrieval and probe triggering are the main bottlenecks, up to 24 % and 11 % of the overall overhead. Treat both as unchecked until the full paper is read.
-- How we differ: fio is one of our three workloads and our eBPF narrow scope for fio filters by device; we also compare mechanisms and measure capacity.
+- Read: full PDF (2026-12-04). Title as printed: "Dissecting Storage I/O Tracing Overhead of eBPF: A Component-Level Analysis" (p. 1).
+- What they measured: the cost of each stage of an eBPF tracing pipeline (probe triggering, filtering, ring-buffer reservation, event building, committing, userspace retrieval; Section 2.2, p. 3) on storage I/O, by enabling the stages one at a time (p. 4).
+- Method (checked, pp. 4-5): IOTracer, a BCC-based tool, with two probes (`vfs_read`, `vfs_write`). fio, sync engine, 50/50 read/write, 1, 8 and 16 jobs, 4, 64 and 256 KB blocks, 30 s per run, apparently not rate-limited. Two back ends: a Samsung mSATA SSD (ext4) and a RAM disk. One laptop: ThinkPad T430, i7-3520M (2 cores, 4 threads), 16 GB, Linux 6.0. Page cache flushed, swap off; three runs per configuration, average reported; no variance, tests or confidence intervals. The ring buffer is set to its 1 GB maximum "to prevent event loss from affecting the measurements" (p. 5), so drops are avoided, not measured.
+- Claim we cite (checked, p. 5): overhead is fio throughput loss in MB/s, Overhead_i = (T_{i-1} − T_i) / T_base × 100, so every figure is a share of baseline throughput, not of latency or CPU. 4 KB blocks lost 37.06 % (8 jobs) and 38.09 % (16 jobs) on the SSD, and 39.99 % and 41.17 % on the RAM disk; 256 KB blocks lost 2.24-8.45 % on the SSD. Event retrieval contributed up to 23.55 % and probe triggering up to 11.07 % (both RAM disk); on the SSD these were 3.91-23.00 % and up to 6.52 %. So the abstract's "up to 41 %" is the RAM disk, and its "24 % and 11 %" are percentage points of baseline throughput from two different configurations, not shares of the total overhead. Retrieval cost is a residual, not measured in isolation (p. 4).
+- Also: idle probes cost little; 2, 4 and 8 probes at the VFS level with only two triggered gave 6.18, 6.08 and 6.91 % (Table 2, p. 6; not re-checked). The introduction says large-I/O overhead is "around 1-2 %" (p. 2), lower than the 2.24-8.45 % measured.
+- How we differ: they measure unthrottled peak throughput with one mechanism; we hold fio at fixed rates and measure CPU, latency and event loss against perf and a collector, then capacity separately. Their result that cost follows the event rate agrees in direction with our fio and redis findings. Our eBPF narrow scope for fio filters by device number; theirs filters by PID.
 - Cluster: B. Closest paper for the fio results.
 
 ## craun2024untraced
 - Verified: DOI 10.1145/3672197.3673431 (Crossref; SIGCOMM Workshop on eBPF and Kernel Extensions, 2024, pp. 16-22).
-- Read: abstract only (publisher site blocked; abstract from the Semantic Scholar record).
-- What they measured: overhead that eBPF tracing puts on processes that are not traced.
-- Method: TBD after full read.
-- Claim we cite: TBD after full read. From the abstract only: untraced processes also pay a cost; three per-process filtering designs (post-eBPF, in-eBPF, pre-eBPF) all "result in excessive overhead on untraced processes", and they propose a design with none.
-- How we differ: our narrow scope filters to the workload and our baselines are untraced runs; this paper explains why a narrow scope may still cost something on other processes. Check the full paper before using it that way.
+- Read: full PDF (2026-12-04), by a reading pass; numbers below are not yet re-checked against the PDF. Title as printed: "Eliminating eBPF Tracing Overhead on Untraced Processes"; venue printed as eBPF '24 (p. 16).
+- What they measured: the cost that attached eBPF programs put on processes they are not meant to trace ("untraced overhead") (p. 16). A short design paper with two small measurements (Section 2.2); the proposed design is not implemented or evaluated.
+- Method: Linux 6.8 (plus a modified kernel for pre-eBPF filtering); hardware not stated; the toolchain (BCC, libbpf or bpftrace) not stated. A `bpf_printk()` program on `sys_enter_read` and `sys_enter_sendmsg` tracepoints; 10,000 calls, 10 runs, mean ± standard deviation (p. 17, Fig. 3). memcached in two dual-core VMs with memaslap, five runs averaged (p. 18). No tests.
+- Three filtering designs (pp. 17-18): post-eBPF (filter by PID in userspace), in-eBPF (the program checks the PID and returns early; what bpftrace does), pre-eBPF (a kernel flag checked before the program runs; not used in practice).
+- Results (reading pass, p. 18): memcached throughput fell about 2.7 % with in-eBPF and 1.5 % with pre-eBPF filtering; pre-eBPF added 54 ns to read (15 %) and 112 ns to sendmsg (6 %); in-eBPF cost grows with the number of programs on a hook (Fig. 4). Re-check before citing any number.
+- Proposed design (Section 3, pp. 19-20): per-process "kernel views" so that untraced processes never hit the probe. No implementation, no results. The abstract's "excessive overhead" describes costs of about 1.5-10 % in their one memcached test.
+- Use in our paper: supports the caveat that our eBPF narrow scope (in-program filtering) still charges every process a small per-event cost. They do not test `raw_syscalls`, event loss, capacity or `bpf_stats`.
 - Cluster: B.
 
 ## Cluster D: collector and agent overhead
 
 ## nou2025tracing
 - Verified: DOI 10.1145/3680256.3721316 (Crossref; ICPE '25 Companion, pp. 162-166).
-- Read: abstract only (publisher site blocked; abstract from the Semantic Scholar record).
-- What they measured: overhead of OpenTelemetry and Elastic APM distributed tracing on microservice and serverless workloads.
-- Method: TBD after full read.
-- Claim we cite: TBD after full read. From the abstract only: throughput reductions of 19-80 % and latency increases up to 175 %; serializing trace data for export is the largest cause. Unchecked.
-- How we differ: they trace in the application (spans); our collector arm is a sidecar that scrapes metrics and is rate-invariant by construction, so it is not comparable in kind (this is a stated limit of our paper).
+- Read: full PDF (2026-12-04). Method and the Section 4 numbers were re-checked against pp. 163-164; the serverless and Fig. 4 claims come from a reading pass and are not re-checked. Title as printed: "Investigating Performance Overhead of Distributed Tracing in Microservices and Serverless Systems" (p. 162).
+- What they measured: throughput, latency and resource cost of automatic OpenTelemetry and Elastic APM instrumentation, and where the cost comes from (Section 3, p. 163).
+- Method: one Xeon Silver 4416+ node (20 cores), Ubuntu 22.04.4, Kubernetes (p. 163). TechEmpower endpoints on Flask, Spring, Go and Node.js with PostgreSQL, driven by k6 at a constant arrival rate (rate values not stated; Section 4, pp. 163-164); five SeBS serverless functions, 5 instrumented and 5 plain executions each (Section 5.1, p. 165). Medians, means and box plots; no tests. The OpenTelemetry Collector is never mentioned; sampling not stated.
+- Results (checked, p. 164, except where marked): microservice throughput fell 19.55-80.18 % across frameworks (Section 4.2, p. 164); median throughput over all frameworks fell 38.6 % (OpenTelemetry) and 49.4 % (Elastic) (Section 4.2.1, p. 164); microservice latency rose about 7-43 % (Section 4.2.2, p. 164). Reading pass, not re-checked: the abstract's "up to 175 %" is one serverless function's median latency (dynamic-html, Section 5.2, p. 165); the export stage was the largest cost for two microservice endpoints (Fig. 4, Section 6, pp. 165-166); serialization is not separated from export. Re-check before citing any number.
+- Use in our paper: all of their cost is inside the instrumented application; no separate collector process is measured. That supports treating our scraper-mode collector as a different kind of cost (our inference, not their claim).
+- How we differ: they trace in the application (spans); our collector arm is a sidecar that scrapes metrics and is rate-invariant by construction.
 - Cluster: D.
 
 ## reichelt2026agents
 - Verified: DOI 10.1145/3777884.3797004 (Crossref; ICPE 2026, pp. 147-161, May 2026).
-- Read: abstract only (publisher site blocked; abstract from the Semantic Scholar record).
-- What they measured: overhead of seven Java tracing agents (Elastic APM, inspectIT, Kieker, OpenTelemetry, Pinpoint, Scouter, SkyWalking) with the MooBench microbenchmark.
-- Method: TBD after full read.
-- Claim we cite: TBD after full read. From the abstract only: the OpenTelemetry agent is comparably slow, Kieker has the lowest overhead among the agents that behave correctly, and Pinpoint and Scouter do not store all records. Unchecked.
-- How we differ: Java method-level agents in a microbenchmark against system-level tracers on three services.
+- Read: full PDF (2026-12-04). Method, Tables 2-3 and the record-loss passage were re-checked against pp. 151-152. Title as printed: "Benchmarking the Overhead of Distributed Tracing Agents" (p. 147); three ACM artifact badges.
+- What they measured: per-call overhead of seven Java tracing agents (Elastic APM, inspectIT, Kieker, OpenTelemetry, Pinpoint, Scouter, SkyWalking) with MooBench, and the root causes with async-profiler (pp. 147-153).
+- Method: AMD Ryzen 7 5700G (Linux 5.14, OpenJDK 21) and a Raspberry Pi 5 (p. 151). MooBench: single-threaded recursive calls, 2,000,000 executions, 10 JVM starts per configuration, call depth 10, and depths 2-128 for scaling (pp. 151-152). Mean ± standard deviation and per-agent linear fits (Tables 2-3); no tests or confidence intervals. Data on Zenodo (DOI 10.5281/zenodo.17639772, p. 151).
+- Results (checked, Table 3, p. 152): per-call slopes from 92.79 ns (Pinpoint) to 656.79 ns (inspectIT); OpenTelemetry 315.28 ns; Kieker 133.92 ns, the lowest among agents that keep all records (Table 3, p. 152). Pinpoint and Scouter lose records, found qualitatively (Scouter showed 30-40 % of 100,000 calls), with no loss rate defined (p. 152).
+- How we differ: Java method-level agents in a single-threaded microbenchmark, with no load levels and no capacity test, against system-level tracers on three services at four rates. A model for artifact packaging (Zenodo DOI, badges).
 - Cluster: D.
 
 ## Cluster E: measurement methodology and statistics
@@ -189,6 +194,6 @@ None. Every key in the brief resolved. The one key without a DOI in the brief, `
 
 ## Concerns for the writing tasks
 
-- Five entries are abstract-only and six are not read. Related-work text may describe them only at the level written above.
+- Five entries are abstract-only and six are not read. Related-work text may describe them only at the level written above. (**Update 2026-12-04:** the five abstract-only papers were read in full from PDFs the user downloaded through the library. Numbers marked "checked" were re-read from the PDF; Craun's numbers and the parts marked "reading pass" must be re-checked before a number is cited. The six "not read" entries are cited for method only.)
 - Cluster A (eBPF fundamentals) had no entry after task 7. Task 9 added McCanne and Jacobson (1993) and documentation entries for BCC, perf and the Collector.
 - The Rezvani numbers come from a preprint that says the measurement will be added later.

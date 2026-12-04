@@ -27,11 +27,15 @@ In the read-only workload with their \texttt{rw-tracer} tool, BCC captured 47.45
 With 4\,KiB payloads (\texttt{rw-tracer-all}), every library captured under 1\,\% of events in the read-only case~\cite[Section~3.1, p.~33]{machado2025snowflakes}. % lint: ok (cited literature value, not our result)
 In the read-only workload, CPU use rose 1.79 to 2.35 times for both tools~\cite[Section~3.1, p.~33]{machado2025snowflakes}. % lint: ok (cited literature value, not our result)
 This is the closest evidence that the library, not only the mechanism, decides how many events are lost; it is why our eBPF results speak for BCC only.
-Naas et al.\ split the overhead of eBPF I/O tracing into the stages of its pipeline on the storage path~\cite{naas2026cheops}; we have read only its abstract.
+Naas et al.\ split the overhead of a BCC-based I/O tracer into the stages of its pipeline, using unthrottled fio on one laptop~\cite{naas2026cheops}.
 It is the closest paper to our fio results.
-Craun et al.\ studied the cost that eBPF-based tracing puts on processes that are not traced, and where per-process filtering should happen~\cite{craun2024untraced} (abstract only).
-That topic bears on our narrow scope, whose eBPF probes filter after they fire (Section~\ref{sec:disc-scope}).
-Domaschka et al.\ compared eBPF-based tracing of PostgreSQL and MySQL with the databases' own built-in tracing~\cite{domaschka2023ebpf} (abstract only).
+Their overhead is lost fio throughput: with 4\,KiB blocks it reached 38.09\,\% on an SSD and 41.17\,\% on a RAM disk, and with 256\,KiB blocks at most 8.45\,\% on the SSD~\cite[p.~5]{naas2026cheops}. % lint: ok (cited literature value, not our result)
+Moving events to user space and triggering the probes were the largest parts~\cite[p.~5]{naas2026cheops}.
+They set the ring buffer to its maximum so that no events were lost, so they did not measure loss~\cite[p.~5]{naas2026cheops}.
+Craun et al.\ showed that per-process filtering inside an eBPF program still charges a cost to processes that are not traced, and proposed a kernel design to remove it~\cite{craun2024untraced}.
+That bears on our narrow scope, whose eBPF probes filter after they fire (Section~\ref{sec:disc-scope}).
+Domaschka et al.\ compared BCC-based tracing of PostgreSQL and MySQL with the databases' own built-in logging, at one load level~\cite{domaschka2023ebpf}.
+eBPF usually cost less throughput, but not always: on write-heavy MySQL its median loss was 9.4\,\% against 8.6\,\% for built-in logging~\cite[Table~4]{domaschka2023ebpf}. % lint: ok (cited literature value, not our result)
 Rezvani et al.\ used eBPF system-call tracing to estimate request-level metrics of latency-sensitive services~\cite{rezvani2024ispass}.
 They describe its overhead as low, but the preprint we read does not yet show that measurement, so we do not quote it.
 In these papers, eBPF is either the only mechanism or is compared with other tracers, without varying the load on a service.
@@ -46,8 +50,8 @@ Both studies give cost per event, in isolation.
 Our question is the next step: what that cost becomes on a service, at a given rate, in workload CPU, tail latency and capacity.
 
 \emph{Collector and agent overhead.}
-N\~{o}u et al.\ studied the overhead of OpenTelemetry and Elastic APM distributed tracing on microservice and serverless workloads~\cite{nou2025tracing} (abstract only).
-Reichelt et al.\ compared seven Java tracing agents, OpenTelemetry among them, with the MooBench microbenchmark~\cite{reichelt2026agents} (abstract only).
+N\~{o}u et al.\ studied the overhead of OpenTelemetry and Elastic APM distributed tracing on microservice and serverless workloads~\cite{nou2025tracing}; they do not measure a separate collector process.
+Reichelt et al.\ compared seven Java tracing agents, OpenTelemetry among them, with the single-threaded MooBench microbenchmark~\cite{reichelt2026agents}.
 Both measure tracing inside the application, where each request creates a record.
 Our collector is different in kind.
 It runs as a sidecar in scraper mode and reads counters, so its cost does not follow the request rate (Section~\ref{sec:bg-collector}).
@@ -85,11 +89,11 @@ Volpert et al.~\cite{volpert2025quantification} & eBPF (bpftrace), SystemTap; ft
 \addlinespace
 Machado et al.~\cite{machado2025snowflakes} & five eBPF libraries (incl.\ BCC) & fio: read, write, mixed & -- & event loss & 3 repetitions, mean and standard deviation \\
 \addlinespace
-Naas et al.~\cite{naas2026cheops} (abstract only) & eBPF I/O tracing, by pipeline stage & storage I/O & n/r & n/r & n/r \\
+Naas et al.~\cite{naas2026cheops} & eBPF (BCC), by pipeline stage & fio, unthrottled, SSD and RAM disk & 1, 8, 16 jobs; three block sizes & throughput loss; loss avoided, not measured & 3 runs, mean \\
 \addlinespace
-N\~{o}u et al.~\cite{nou2025tracing} (abstract only) & OpenTelemetry, Elastic APM (in the application) & microservice, serverless & n/r & n/r & n/r \\
+N\~{o}u et al.~\cite{nou2025tracing} & OpenTelemetry, Elastic APM (in the application) & microservice, serverless & constant arrival rate, value not stated & throughput loss & medians and box plots \\
 \addlinespace
-Reichelt et al.~\cite{reichelt2026agents} (abstract only) & seven Java tracing agents & MooBench microbenchmark & n/r & n/r & n/r \\
+Reichelt et al.~\cite{reichelt2026agents} & seven Java tracing agents & MooBench microbenchmark & call depth 2--128, single thread & record loss, not quantified & 10 JVM starts, mean and standard deviation \\
 \addlinespace
 This study & perf, eBPF (BCC), collector (scraper mode); narrow and wide scope & nginx, fio, redis & four rate levels per workload & capacity and drop onset (perf, eBPF wide); drop rate in every cell & two blocks; exact permutation test with BH, plus Wilcoxon \\
 \bottomrule
