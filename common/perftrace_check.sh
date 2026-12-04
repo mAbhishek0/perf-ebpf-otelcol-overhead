@@ -15,6 +15,10 @@
 # (total of the summary's calls column) and DETACH_S (seconds from SIGINT to
 # exit). Compare perftrace_calls with eBPF's # total for the same cell later.
 #
+# Like run_workload.sh it quiesces the host itself (common/quiesce.sh): it stops
+# the desktop session, background services and unattended-upgrades, closes noisy
+# apps, and restores the services on exit, also on failure. QUIESCE=0 opts out.
+#
 # Bundles: state/perftrace-check-<wl>/<ts>/ (gitignored). Summary:
 # logs/perftrace-check_<wl>_<ts>.txt — commit and push it, and keep one real
 # perf_trace.out from the bundles as a parser fixture.
@@ -31,10 +35,10 @@ case $WL in
   redis) WL_DIRNAME=redis-memtier ;;
   *) die "unknown workload $WL" ;;
 esac
-ALLOW_GUI=${ALLOW_GUI:-1}
-# A transient service in bench.slice, as the matrix runs (see the eBPF check).
-QUIESCE=0 bench_detach "bench-perftrace-check-$WL" "$0" "$@"
-for f in crash host power preflight sample run_one; do source "$LAPTOP_ROOT/common/$f.sh"; done
+# A transient service in bench.slice, as the matrix runs; the launcher previews
+# what quiesce will stop (QUIESCE=0 opts out, then preflight refuses on noise).
+bench_detach "bench-perftrace-check-$WL" "$0" "$@"
+for f in crash host power preflight quiesce sample run_one; do source "$LAPTOP_ROOT/common/$f.sh"; done
 crash_init
 taskset -cp "$OS_CPUS" $$ >/dev/null || die "cannot pin harness to $OS_CPUS"
 source "$LAPTOP_ROOT/$WL_DIRNAME/workload.sh"
@@ -50,6 +54,11 @@ out="$STATE_DIR/perftrace-check-$WL/$ts"
 sum="$LAPTOP_ROOT/logs/perftrace-check_${WL}_$ts.txt"
 mkdir -p "$out" "$LAPTOP_ROOT/logs"
 
+# Quiesce exactly as run_workload.sh does (common/quiesce.sh): stop the desktop
+# session and background services, close noisy apps; restored on every exit.
+QUIESCED=0
+trap 'rc=$?; set +e; (( QUIESCED )) && quiesce_restore' EXIT   # replaced by on_exit below once the host is touched
+if [[ ${QUIESCE:-1} == 1 ]]; then QUIESCED=1; quiesce; fi
 preflight_common
 wl_preflight
 mech_preflight
@@ -63,8 +72,9 @@ on_exit() {
   (( rc != 0 )) && crash_report "$rc"
   run_abort_cleanup
   (( HOST_SET )) && host_revert
+  (( QUIESCED )) && quiesce_restore
   give_back
-  (( rc == 0 )) && log "done — summary in $sum" || log "FAILED (status $rc) — host reverted; see the log above and $out"
+  (( rc == 0 )) && log "done — summary in $sum" || log "FAILED (status $rc) — host reverted, services restored; see the log above and $out"
   exit "$rc"
 }
 trap on_exit EXIT

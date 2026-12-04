@@ -11,12 +11,21 @@
 # stats are switched on, so these numbers cover the BG_S seconds only.
 # Writes logs/bpf-bg_<ts>.txt (commit and push it). The sysctl is put back to
 # its old value on exit, also on failure.
+#
+# Like run_workload.sh it quiesces the host first (common/quiesce.sh: desktop
+# session, background services and unattended-upgrades stopped, noisy apps
+# closed, restored on exit; QUIESCE=0 opts out). That is intended: the idle
+# background measured here is then the background the measured runs see, not
+# the desktop's. Hence "nothing of ours is running" below still holds.
 set -euo pipefail
 LAPTOP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$LAPTOP_ROOT/common/config.env"
 source "$LAPTOP_ROOT/common/lib.sh"
 LOG_TAG=bpf-bg
 need_root
+# A transient service in bench.slice: quiesce stops gdm, which would kill a desktop terminal.
+bench_detach "bench-bpf-bg-check" "$0" "$@"
+source "$LAPTOP_ROOT/common/quiesce.sh"
 BG_S=${BG_S:-60}
 SYSCTL=${BPF_STATS_SYSCTL:-/proc/sys/kernel/bpf_stats_enabled}
 command -v bpftool >/dev/null 2>&1 || die "bpftool not found (apt install bpftool, or linux-tools-\$(uname -r))"
@@ -25,9 +34,15 @@ ts=$(date +%Y%m%d-%H%M%S)
 out="$LAPTOP_ROOT/logs/bpf-bg_$ts.txt"
 mkdir -p "$LAPTOP_ROOT/logs"
 prior=$(cat "$SYSCTL")
-restore() { echo "$prior" > "$SYSCTL" 2>/dev/null || warn "could not restore $SYSCTL to $prior"; }
+QUIESCED=0
+restore() {
+  set +e
+  echo "$prior" > "$SYSCTL" 2>/dev/null || warn "could not restore $SYSCTL to $prior"
+  (( QUIESCED )) && quiesce_restore
+}
 trap restore EXIT
 trap 'exit 130' INT TERM
+if [[ ${QUIESCE:-1} == 1 ]]; then QUIESCED=1; quiesce; fi
 echo 1 > "$SYSCTL" || die "cannot enable $SYSCTL"
 [[ $(cat "$SYSCTL") == 1 ]] || die "$SYSCTL did not read back 1"
 log "bpf_stats_enabled=1; idle host for ${BG_S}s (nothing of ours is running)"

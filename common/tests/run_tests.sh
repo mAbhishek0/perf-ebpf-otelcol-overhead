@@ -953,5 +953,38 @@ bash "$LAPTOP_ROOT/redis-memtier/ebpf/tests/test_ebpf.sh" >/dev/null 2>&1 && ok 
 # --- redis x collector plugin (own process: its mech.sh redefines mech_stats etc.) ---
 bash "$LAPTOP_ROOT/redis-memtier/collector/tests/test_mech.sh" >/dev/null 2>&1 && ok || bad "redis-memtier/collector/tests/test_mech.sh (run it alone for details)"
 
+# --- check scripts quiesce and restore like run_workload.sh ---
+(
+  # structure: all four sourced quiesce.sh, none opts out, restore is in the exit path
+  for c in perftrace ebpfstats bpftrace bpf_bg; do
+    f="$LAPTOP_ROOT/common/${c}_check.sh"
+    grep -q 'common/quiesce.sh\|preflight quiesce' "$f" && ok || bad "$c check sources quiesce"
+    grep -q 'QUIESCE=0 bench_detach' "$f" && bad "$c check still opts out of quiesce" || ok
+    grep -q 'if \[\[ ${QUIESCE:-1} == 1 \]\]; then QUIESCED=1; quiesce; fi' "$f" && ok || bad "$c check calls quiesce"
+    grep -q '(( QUIESCED )) && quiesce_restore' "$f" && ok || bad "$c check restores"
+    bash -n "$f" && ok || bad "$c check syntax"
+  done
+  grep -q 'unattended-upgrades' <(grep '^QUIESCE_SERVICES=' "$LAPTOP_ROOT/common/quiesce.sh") && ok || bad "quiesce stops unattended-upgrades"
+  # behaviour of bpf_bg_check.sh with stubs: quiesce, then restore, also on failure
+  QT="$T/qfake"; mkdir -p "$QT/common" "$QT/bin" "$QT/proc"
+  cp "$LAPTOP_ROOT/common/bpf_bg_check.sh" "$LAPTOP_ROOT/common/config.env" "$QT/common/"
+  { cat "$LAPTOP_ROOT/common/lib.sh"; echo 'need_root() { :; }'; } > "$QT/common/lib.sh"
+  printf '%s\n' 'quiesce() { echo quiesce >> "$QCALLS"; }' 'quiesce_restore() { echo restore >> "$QCALLS"; }' 'quiesce_preview() { :; }' > "$QT/common/quiesce.sh"
+  printf '#!/bin/sh\necho "[]"\n' > "$QT/bin/bpftool"; printf '#!/bin/sh\nexit 0\n' > "$QT/bin/sleep"; chmod +x "$QT/bin/"*
+  echo 0 > "$QT/proc/sysctl"
+  QCALLS="$QT/calls"; export QCALLS
+  : > "$QCALLS"
+  ( PATH="$QT/bin:$PATH" BENCH_DETACHED=1 BG_S=0 BPF_STATS_SYSCTL="$QT/proc/sysctl" bash "$QT/common/bpf_bg_check.sh" ) >/dev/null 2>&1
+  t_eq "bpf_bg: quiesce then restore on success" "quiesce restore" "$(tr '\n' ' ' < "$QCALLS" | sed 's/ $//')"
+  : > "$QCALLS"; printf '#!/bin/sh\nexit 1\n' > "$QT/bin/bpftool"
+  ( PATH="$QT/bin:$PATH" BENCH_DETACHED=1 BG_S=0 BPF_STATS_SYSCTL="$QT/proc/sysctl" bash "$QT/common/bpf_bg_check.sh" ) >/dev/null 2>&1 && bad "bpf_bg: failing bpftool should fail" || ok
+  t_eq "bpf_bg: restore runs on failure" "quiesce restore" "$(tr '\n' ' ' < "$QCALLS" | sed 's/ $//')"
+  : > "$QCALLS"
+  ( PATH="$QT/bin:$PATH" BENCH_DETACHED=1 QUIESCE=0 BG_S=0 BPF_STATS_SYSCTL="$QT/proc/sysctl" bash "$QT/common/bpf_bg_check.sh" ) >/dev/null 2>&1
+  t_eq "bpf_bg: QUIESCE=0 calls nothing" "" "$(cat "$QCALLS")"
+  echo "$NPASS $NFAIL" > "$T/qcount"
+)
+read -r NPASS NFAIL < "$T/qcount" 2>/dev/null || bad "check-quiesce block aborted (no count file)"
+
 printf '%s passed, %s failed\n' "$NPASS" "$NFAIL"
 (( NFAIL == 0 ))

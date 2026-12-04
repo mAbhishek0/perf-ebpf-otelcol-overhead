@@ -35,7 +35,7 @@ Every traced enter is one line. At 40000 requests per second for 120 s this can 
 
 ## How to run (on the laptop, as root, from the repository root)
 
-The check script does not quiesce the host. Its preflight refuses to start while `unattended-upgrades` or noisy processes (browsers, indexers, and so on) are running, so stop them first, exactly as for the other check scripts.
+The check script quiesces the host by itself, as the matrix does: it stops the desktop session and background services (including `unattended-upgrades`), closes noisy apps, and restores the services at the end, also on failure. `QUIESCE=0` opts out.
 
 1. `git pull`
 2. Shakedown, instead of `--smoke` (wide scope at E1 and E4, about 5 minutes): `sudo bash nginx-wrk2/bpftrace/scripts/check.sh`. Its summary is `logs/bpftrace-check_nginx_<time>.txt`. It prints events, lost (and its two parts), drop rate, `ATTACH_S`, `DETACH_S` and the output size per run. Compare `ATTACH_S` with the warm-up and, for fio, with the 2.0 s gate.
