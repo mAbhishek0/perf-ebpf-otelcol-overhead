@@ -1004,5 +1004,33 @@ bash "$LAPTOP_ROOT/redis-memtier/collector/tests/test_mech.sh" >/dev/null 2>&1 &
 )
 read -r NPASS NFAIL < "$T/qcount" 2>/dev/null || bad "check-quiesce block aborted (no count file)"
 
+# --- bench_detach returns the unit's result, so `check.sh && check.sh` stops on a failure ---
+# (2026-12-04: every check exited 0, and the check chain ran on past four refused redis checks)
+(
+  BD="$T/bd"; mkdir -p "$BD/bin" "$BD/rc" "$BD/root/logs"
+  # fake systemd-run: records its arguments, then writes the result file the
+  # real ExecStopPost would write ("SERVICE_RESULT EXIT_STATUS")
+  cat > "$BD/bin/systemd-run" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$BD_ARGS"
+for a in "$@"; do [[ $a == --unit=* ]] && u=${a#--unit=}; done
+[[ -n ${STUB_RESULT:-} ]] && echo "$STUB_RESULT" > "$BENCH_RC_DIR/$u.rc"
+exit 0
+EOF
+  printf '#!/bin/sh\necho 0\n' > "$BD/bin/systemctl"; printf '#!/bin/sh\nexit 0\n' > "$BD/bin/sleep"
+  chmod +x "$BD/bin/"*
+  export BD_ARGS="$BD/args" BENCH_RC_DIR="$BD/rc"
+  run_bd() { ( PATH="$BD/bin:$PATH" LAPTOP_ROOT="$BD/root" QUIESCE=0 BENCH_RC_WAIT_S=0 STUB_RESULT="$1" bench_detach bench-t x.sh ) >/dev/null 2>&1; echo $?; }
+  t_eq "bench_detach: success -> 0" 0 "$(run_bd 'success 0')"
+  t_eq "bench_detach: exit-code 1 -> 1" 1 "$(run_bd 'exit-code 1')"
+  t_eq "bench_detach: exit-code 130 -> 130" 130 "$(run_bd 'exit-code 130')"
+  t_eq "bench_detach: killed by signal -> 1" 1 "$(run_bd 'signal TERM')"
+  t_eq "bench_detach: no result file -> 1" 1 "$(run_bd '')"
+  grep -q '^ExecStopPost=' "$BD_ARGS" && ok || bad "bench_detach passes an ExecStopPost property"
+  grep -q 'SERVICE_RESULT' "$BD_ARGS" && ok || bad "bench_detach's ExecStopPost records SERVICE_RESULT"
+  echo "$NPASS $NFAIL" > "$T/bdcount"
+)
+read -r NPASS NFAIL < "$T/bdcount" 2>/dev/null || bad "bench_detach block aborted (no count file)"
+
 printf '%s passed, %s failed\n' "$NPASS" "$NFAIL"
 (( NFAIL == 0 ))

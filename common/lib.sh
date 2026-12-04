@@ -166,11 +166,20 @@ cgroup_usec() { awk '$1=="usage_usec"{print $2}' "$1/cpu.stat"; }
 # refused; (2) quiesce stops gdm, which would kill a script started from a
 # desktop terminal. The launcher follows the log until the service exits; if
 # the launcher dies with the desktop, the run continues.
+# The launcher exits with the service's own result, so `a.sh && b.sh` stops
+# on a failure (before 2026-12-04 it always exited 0). systemd runs
+# ExecStopPost after the main process ends and gives it SERVICE_RESULT and
+# EXIT_STATUS; it writes them to $BENCH_RC_DIR/<unit>.rc ("$$" is systemd's
+# escape for a literal "$"). A wrapper process inside the unit would not do:
+# KillMode=mixed would signal the wrapper, not the script, on a stop.
 bench_detach() {
   local unit=$1; shift
   [[ ${BENCH_DETACHED:-0} == 1 ]] && return 0
   local logf="$LAPTOP_ROOT/logs/${unit}_$(date +%Y%m%d-%H%M%S).log"
+  local rcdir="${BENCH_RC_DIR:-/run}" rcf pid result status i
+  rcf="$rcdir/$unit.rc"
   mkdir -p "$LAPTOP_ROOT/logs"
+  rm -f "$rcf"
   if [[ ${QUIESCE:-1} == 1 ]]; then
     source "$LAPTOP_ROOT/common/quiesce.sh"; quiesce_preview
     log "starting in 10 s — Ctrl+C to cancel"; sleep 10
@@ -179,13 +188,32 @@ bench_detach() {
     -E BENCH_DETACHED=1 -E PATH="$PATH" -E QUIESCE="${QUIESCE:-1}" -E ALLOW_GUI="${ALLOW_GUI:-0}" \
     -E BENCH_TRACE="${BENCH_TRACE:-0}" -E BENCH_LOG="$logf" -E BENCH_UNIT="$unit" -E SUDO_USER="${SUDO_USER:-}" \
     -p KillMode=mixed -p TimeoutStopSec=300 \
+    -p "ExecStopPost=/bin/sh -c 'echo \$\$SERVICE_RESULT \$\$EXIT_STATUS > $rcf'" \
     -p WorkingDirectory="$PWD" -p StandardOutput="append:$logf" -p StandardError="append:$logf" \
     bash "$@" || die "could not start unit $unit (already running? systemctl status $unit)"
   log "running as unit $unit — log: $logf"
   log "stop: sudo systemctl stop $unit    after a crash: sudo bash $LAPTOP_ROOT/revert.sh"
   sleep 1
-  tail -n +1 -F "$logf" --pid="$(systemctl show -p MainPID --value "$unit")" 2>/dev/null || true
-  exit 0
+  pid=$(systemctl show -p MainPID --value "$unit" 2>/dev/null || echo 0)
+  if [[ ${pid:-0} == 0 ]]; then
+    # the service already ended within the 1 s wait: show its log once
+    # (tail -F --pid=0 would follow the log forever)
+    cat "$logf" 2>/dev/null || true
+  else
+    tail -n +1 -F "$logf" --pid="$pid" 2>/dev/null || true
+  fi
+  # ExecStopPost runs just after the main process ends; give it time to write
+  for (( i = 0; i < ${BENCH_RC_WAIT_S:-30} * 2 && ! -s $rcf; i++ )); do sleep 0.5; done
+  if [[ ! -s $rcf ]]; then
+    log "FAIL: no result from unit $unit ($rcf missing); read $logf"
+    exit 1
+  fi
+  read -r result status < "$rcf"
+  rm -f "$rcf"
+  [[ $result == success ]] && exit 0
+  log "unit $unit ended: $result, status ${status:-?}"
+  [[ $result == exit-code && ${status:-} =~ ^[0-9]+$ && $status != 0 ]] && exit "$status"
+  exit 1
 }
 
 # pkg_temp_c — CPU die temperature, integer °C. AMD exposes it as hwmon

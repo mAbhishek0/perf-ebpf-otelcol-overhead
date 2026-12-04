@@ -15,7 +15,9 @@
 #                      Platform S, into /opt/otelcol (the tarball rather than
 #                      the .deb, because the .deb installs and starts a systemd
 #                      service — a background collector during every run)
-#   docker images      nginx:1.24 (Platform S's image) and redis:7.4
+#   docker images      nginx:1.24 (Platform S's image) and redis:7.4, each
+#                      fixed to the image id pinned in common/config.env
+#                      (pulled by that digest, never by the moving tag)
 #
 # Each step is skipped if its tool is already installed at the right version,
 # so the script is safe to re-run after a partial failure. Build trees go in a
@@ -26,8 +28,11 @@ set -euo pipefail
 
 OTELCOL_VERSION="0.161.0"
 OTELCOL_DIR="/opt/otelcol"
-NGINX_IMAGE="nginx:1.24"
-REDIS_IMAGE="redis:7.4"
+# Image names and pinned ids come from common/config.env, the same values the
+# preflight checks, so the two cannot drift apart.
+LAPTOP_ROOT="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=common/config.env
+source "$LAPTOP_ROOT/common/config.env"
 
 BUILD="$(mktemp -d)"
 trap 'rm -rf "$BUILD"' EXIT
@@ -202,9 +207,32 @@ fi
 "$OTELCOL_BIN" --version
 
 # ---------- docker images ----------
-log "pulling docker images"
-docker pull "$NGINX_IMAGE"
-docker pull "$REDIS_IMAGE"
-docker image inspect --format '{{.RepoTags}} {{.Id}}' "$NGINX_IMAGE" "$REDIS_IMAGE"
+log "pinning docker images"
+# pin_image TAG ID — make TAG point at the pinned image ID. Never `docker pull
+# TAG`: upstream moves tags such as redis:7.4 to new builds (2026-11-11, and
+# again before 2026-12-04), and the preflight then refuses every run. With
+# Docker's containerd image store the image id is the registry digest (the
+# 2026-10-13 install log shows the same sha256 for both), so REPO@ID pulls
+# exactly the pinned build. A moved tag leaves the old image on disk without a
+# tag; if it is still there, it is re-tagged with no network access.
+pin_image() {
+  local tag=$1 id=$2 got
+  if docker image inspect "$id" >/dev/null 2>&1; then
+    echo "$tag: pinned image $id is on disk; tagging it"
+  else
+    echo "$tag: pulling the pinned image ${tag%%:*}@$id"
+    docker pull "${tag%%:*}@$id"
+  fi
+  docker tag "$id" "$tag"
+  got=$(docker image inspect --format '{{.Id}}' "$tag")
+  if [[ $got != "$id" ]]; then
+    echo "ERROR: $tag is $got, not the pinned $id" >&2
+    echo "  Do not repin common/config.env without a README timeline entry." >&2
+    exit 1
+  fi
+}
+pin_image "$NGINX_IMAGE" "$NGINX_IMAGE_ID"
+pin_image "$REDIS_IMAGE" "$REDIS_IMAGE_ID"
+docker image inspect --format '{{.RepoTags}} {{.Id}} {{.RepoDigests}}' "$NGINX_IMAGE" "$REDIS_IMAGE"
 
 log "done. re-run: sudo bash ./probe_laptop.sh"
