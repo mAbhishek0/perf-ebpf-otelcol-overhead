@@ -1,0 +1,14 @@
+# redis open-loop check 20261204-221209  kernel 7.0.0-44-generic  source_sha256=c9f99dfc870ae245c1fce9d31a57cb3198ee7ee618693ad31bd2adb85035f908 binary_sha256=a8ee0bbfdb83167b57bd19ca96e61778770f2aaefeefeaf0b629749e17ca4ad8 compiler=gcc (gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0) cflags=-O2 -Wall -Wextra 
+# untraced; 10s ramp (memtier) + 30s window per row; not a measurement
+gen lvl  target   achieved   p50_ms   p99_ms  p999_ms    late incompl   lag_p99 redis_cmds  misses
+mt  E1     2500    2501.21 1.079000 2.671000 4.383000       -      -         -     75051       0
+ol  E1     2500    2500.00 0.042602 0.075312 0.263525       0      0  0.007605     75001       0
+# E1 (2500 req/s): PASS
+# E1 difference olredis vs memtier (not judged): p50 -96.1 %, p99 -97.2 %
+mt  E4    20000   19997.94 0.751000 1.847000 3.919000       -      -         -    600051       0
+ol  E4    20000   19999.57 0.038851 0.045762 0.305435       0      0  0.011190    600001       0
+# E4 (20000 req/s): PASS
+# E4 difference olredis vs memtier (not judged): p50 -94.8 %, p99 -97.5 %
+# criteria (olredis; memtier only for the rate): achieved rate within 1 % of target; redis commands within 0.5 % of rate x window;
+#   GET misses 0; errors 0; incomplete 0; late_sends 0; send-lag p99 < 0.1 ms; olredis p50 <= 1.1 x memtier p50 (one-sided)
+# p50 and p99 differences are printed, not judged. memtier sends in 20 ms bursts, so its p50 is expected HIGHER than olredis's

@@ -1,0 +1,10 @@
+# ebpfstats check redis 20261204-220511  kernel 7.0.0-44-generic
+# narrow and wide; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate     events      lost  bpf_run_time_ns    bpf_run_cnt inkernel_cores  stats notes
+narrow E1     2500      75052         0        242036816          75051       0.0078      1 none
+wide   E1     2500     157376         0        669279906        2070011       0.0216      1 none
+narrow E4    20000     600052         0       1456634409         600051       0.0469      1 none
+wide   E4    20000    1228370         0       3866936255       13631539       0.1246      1 none
+# events/lost: records delivered/dropped; bpf_run_time_ns, bpf_run_cnt: summed over the tracer's BPF programs, window open to close
+# inkernel_cores: bpf_run_time_ns / (wl_measure wall time in ns); stats: bpf_stats_enabled read back at window open
+# in-kernel probe time only; not an unbiased overhead estimate (see nginx-wrk2/ebpfstats/docs/README.md)

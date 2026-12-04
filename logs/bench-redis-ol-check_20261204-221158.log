@@ -1,0 +1,49 @@
+22:12:13 [redis-ol-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+22:12:13 [redis-ol-check|preflight] preflight
+22:12:13 [redis-ol-check|preflight]   [ok]   on AC power
+22:12:13 [redis-ol-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+22:12:13 [redis-ol-check|preflight]   [ok]   TLP not active
+22:12:13 [redis-ol-check|preflight]   [ok]   unattended-upgrades not active
+22:12:13 [redis-ol-check|preflight]   [ok]   no noisy processes
+22:12:14 [redis-ol-check|preflight]   [ok]   no graphical session
+22:12:14 [redis-ol-check|preflight]   [ok]   package 37 °C
+22:12:14 [redis-ol-check|preflight]   [ok]   48116 MB free
+22:12:14 [redis-ol-check|preflight]   [ok]   BPF JIT on
+22:12:14 [redis-ol-check|preflight]   [ok]   docker reachable
+22:12:14 [redis-ol-check|preflight]   [ok]   memtier: memtier_benchmark v=2.5.2 sha=f3ff1793:0 bits=64 libevent=2.1.12-stable openssl=OpenSSL 3.5.5 27 Jan 2026 prometheus=yes
+22:12:14 [redis-ol-check|preflight]   [ok]   redis:7.4 id matches
+22:12:14 [redis-ol-check|preflight]   [ok]   port 6379 free
+22:12:14 [redis-ol-check|preflight]   [ok]   redis-cli present
+22:12:14 [redis-ol-check|preflight]   [ok]   /usr/bin/python3 for memtier_parse.py
+22:12:14 [redis-ol-check|preflight]   [ok]   no leftover bench-redis
+22:12:14 [redis-ol-check|preflight]   [ok]   memtier 1 threads x 50 clients
+22:12:14 [redis-ol-check|preflight]   [ok]   every ladder / pilot / capacity rate is a multiple of 2500 req/s (R6)
+22:12:14 [redis-ol-check|preflight]   [ok]   olredis: /usr/local/bin/olredis (a8ee0bbfdb83…)
+22:12:14 [redis-ol-check|preflight] preflight passed
+22:12:14 [redis-ol-check|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+22:12:15 [redis-ol-check|host setup] clock floor requested at 2900000 kHz
+22:12:15 [redis-ol-check|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+22:12:15 [redis-ol-check|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+22:12:19 [redis-ol-check|host setup] clock under load: 2894566 kHz (ok)
+22:12:19 [redis-ol-check|host setup] host configured
+22:12:19 [redis-ol-check|host setup] === mt E1 (2500 req/s, untraced) ===
+22:13:19 [redis-ol-check|mt E1 load] === ol E1 (2500 req/s, untraced) ===
+22:14:19 [redis-ol-check|ol E1 load] === mt E4 (20000 req/s, untraced) ===
+22:15:20 [redis-ol-check|mt E4 load] === ol E4 (20000 req/s, untraced) ===
+# redis open-loop check 20261204-221209  kernel 7.0.0-44-generic  source_sha256=c9f99dfc870ae245c1fce9d31a57cb3198ee7ee618693ad31bd2adb85035f908 binary_sha256=a8ee0bbfdb83167b57bd19ca96e61778770f2aaefeefeaf0b629749e17ca4ad8 compiler=gcc (gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0) cflags=-O2 -Wall -Wextra 
+# untraced; 10s ramp (memtier) + 30s window per row; not a measurement
+gen lvl  target   achieved   p50_ms   p99_ms  p999_ms    late incompl   lag_p99 redis_cmds  misses
+mt  E1     2500    2501.21 1.079000 2.671000 4.383000       -      -         -     75051       0
+ol  E1     2500    2500.00 0.042602 0.075312 0.263525       0      0  0.007605     75001       0
+# E1 (2500 req/s): PASS
+# E1 difference olredis vs memtier (not judged): p50 -96.1 %, p99 -97.2 %
+mt  E4    20000   19997.94 0.751000 1.847000 3.919000       -      -         -    600051       0
+ol  E4    20000   19999.57 0.038851 0.045762 0.305435       0      0  0.011190    600001       0
+# E4 (20000 req/s): PASS
+# E4 difference olredis vs memtier (not judged): p50 -94.8 %, p99 -97.5 %
+# criteria (olredis; memtier only for the rate): achieved rate within 1 % of target; redis commands within 0.5 % of rate x window;
+#   GET misses 0; errors 0; incomplete 0; late_sends 0; send-lag p99 < 0.1 ms; olredis p50 <= 1.1 x memtier p50 (one-sided)
+# p50 and p99 differences are printed, not judged. memtier sends in 20 ms bursts, so its p50 is expected HIGHER than olredis's
+22:16:21 [redis-ol-check|host revert] host reverted
+22:16:23 [redis-ol-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+22:16:23 [redis-ol-check|restore services] PASS — summary in /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/redis-ol-check_20261204-221209.txt
