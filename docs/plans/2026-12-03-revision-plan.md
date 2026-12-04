@@ -70,3 +70,21 @@ Both open decisions above are settled, along with the choices for the other item
 
 - Whether the course submission (paper task 16, step 6) was made. The review suggests the paper reached a reader, but the submission itself is not recorded in the timeline.
 - `paper/main.tex` has an uncommitted change by the user that adds a second author and full affiliations. It was left untouched on 2026-12-03.
+
+## Corrections 2026-12-04
+
+Five reviews of this plan changed seven decisions. The pre-registration is in [2026-12-04-preregistration.md](2026-12-04-preregistration.md). The "Decisions" above stay as written. Where they differ from a paragraph below, the paragraph wins.
+
+**Item 3, the test between mechanisms.** Pooling per-run ratios and shuffling the mechanism labels is invalid. The six traced runs of one bracket share their two baselines. In a simulation, such a test rejected 27 % of the time at a nominal 5 %. The replacement is a sup-p randomization test (it takes the largest p-value over a nuisance parameter). It re-deals the A and B runs inside each bracket, as the existing per-cell test does, and it treats the two mechanisms as independent samples. The test is on the log scale, and the confidence interval comes from inverting the test. The collector stays out of the test family.
+
+**Item 1, `perf trace` alone.** eBPF wide is not purely aggregated in the kernel. It sends one 24-byte record per `sys_enter` to user space and keeps counts (`nginx-wrk2/ebpf/scripts/nginx_probes.c`, lines 117-161). `perf trace --summary` handles enter and exit events in user space. The two tools cover the same system calls on the same CPUs, but their output differs. A per-run coverage check is added: the total call count of `perf trace` against the `# total` line in `ebpf_syscalls.txt`. The old perf wide cells stay, labelled "sampling plus tracing".
+
+**Item 4, `bpf_stats`.** It cannot be made symmetric. The kernel charges statistics only when a BPF program runs, and the untraced runs attach none of ours. The arm therefore measures in-kernel probe time, not an unbiased overhead. Its own disturbance is bounded by comparing its traced-run CPU with the main eBPF arm's, cell by cell. Background BPF programs (from systemd and docker cgroups) are measured once and recorded.
+
+**Item 6, bpftrace.** bpftrace is used in its normal style, with the same tracepoint, the same CPU filter and one event per `sys_enter`. bpftrace cannot count drops inside the kernel. Its loss is the "Lost N events" lines on stderr plus the kernel count minus the lines delivered. This loss is always shown with a note and never in the BCC column. A smoke cell runs first.
+
+**Item 8, capacity.** The method is a fixed grid, not a bisection. The harness runs one try per cell, and a bisection is not monotone for nginx eBPF. nginx gets a step of 1000 req/s. redis cannot use 1000, because its rates must be multiples of 2500 (`redis-memtier/workload.sh`, lines 45-53). redis therefore gets a step of 2500 req/s, plus one saturation cell at 55000 req/s per mechanism, which measures its capacity directly as the plateau. The capacity rule is fixed in the pre-registration: a rate is clean only if all 6 traced runs are clean. nginx's untraced capacity stays "at least 50000 req/s, limited by the load generator", so its loss stays a lower bound.
+
+**Item 9, coordinated omission.** memtier 2.5.2 is closed-loop per connection. Each run's `memtier.json` already holds a compressed HdrHistogram. Bound 1 applies the standard correction (the "Tene correction") with an expected interval of 50 divided by the rate. Bound 2 is a seeded burst model. An open-loop client is built only if Bound 2 moves the ratios by more than the effect sizes.
+
+**Item 10, writing.** The caveat "a comparison of estimates" appears 8 times. Once the new test exists, each instance is replaced by a test result, and one definition stays in the Method. The co-location paragraph appears 4 times. One sentence stays in the Method, and the "sign may differ" caveat moves to Threats only. The collector is reframed as a control in about 20 places.
