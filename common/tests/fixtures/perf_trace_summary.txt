@@ -1,0 +1,34 @@
+
+ Summary of events:
+
+ nginx (4101), 5200 events, 52.0%
+
+   syscall            calls  errors  total       min       avg       max       stddev
+                                     (msec)    (msec)    (msec)    (msec)        (%)
+   --------------- --------  ------ -------- --------- --------- ---------     ------
+   epoll_wait          2100       0  812.331     0.001     0.387    20.114      4.31%
+   writev              1500       0   45.092     0.012     0.030     0.410      2.85%
+   recvfrom            1000     310    9.874     0.003     0.010     0.091      3.02%
+   close                600       0    3.118     0.002     0.005     0.044      5.67%
+
+
+ nginx (4102), 3000 events, 30.0%
+
+   syscall            calls  errors  total       min       avg       max       stddev
+                                     (msec)    (msec)    (msec)    (msec)        (%)
+   --------------- --------  ------ -------- --------- --------- ---------     ------
+   epoll_wait          1400       0  601.220     0.001     0.429    18.032      3.98%
+   writev              1000       0   30.511     0.012     0.031     0.388      2.61%
+   accept4              600     100    8.905     0.004     0.015     0.120      6.20%
+
+
+ wrk:worker_0 (4200), 1800 events, 18.0%
+
+   syscall            calls  errors  total       min       avg       max       stddev
+                                     (msec)    (msec)    (msec)    (msec)        (%)
+   --------------- --------  ------ -------- --------- --------- ---------     ------
+   epoll_wait           900       0  250.002     0.001     0.278     9.900      7.77%
+   write                450       0   12.400     0.010     0.028     0.201      3.10%
+   read                 440       0   11.900     0.009     0.026     0.190      3.34%
+
+LOST 7 events!

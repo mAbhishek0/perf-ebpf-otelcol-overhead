@@ -192,3 +192,15 @@ pkg_temp_c() {
   done
   echo $(( m / 1000 ))
 }
+
+# perftrace_policy MECHS SMOKE SCOPES — what run_workload.sh allows for the
+# perftrace mechanism (perf trace alone, wide only). Other mechanisms pass.
+# --smoke always runs an E1 narrow cell, so it cannot work here; the
+# shakedown for perftrace is <workload>/perftrace/scripts/check.sh instead.
+perftrace_policy() {
+  local mechs=$1 smoke=$2 scopes=$3
+  [[ ,$mechs, == *,perftrace,* ]] || return 0
+  [[ $mechs == perftrace ]] || die "perftrace must be run on its own (--mech perftrace), not with other mechanisms"
+  (( ! smoke )) || die "perftrace has no smoke cell (--smoke runs E1 narrow); run <workload>/perftrace/scripts/check.sh instead"
+  [[ $scopes == wide ]] || die "perftrace is wide only (--scopes wide); got '$scopes'"
+}

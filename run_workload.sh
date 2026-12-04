@@ -5,6 +5,7 @@
 #   sudo bash run_workload.sh nginx --mech perf           # one pair
 #   sudo bash run_workload.sh nginx --mech perf --smoke   # one cell (E1 narrow, 3 warm-ups) -> results/smoke
 #   sudo bash run_workload.sh nginx --mech perf --levels 2,3 --scopes wide
+#   sudo bash run_workload.sh nginx --mech perftrace      # perf trace alone, wide only (no --smoke; use perftrace/scripts/check.sh)
 #   sudo bash run_workload.sh nginx --mech perf --block 2   # second A-B-A block -> results-block2
 #   sudo bash run_workload.sh nginx --capacity 40000,44000,47000,50000   # capacity test -> <mech>/capacity
 #
@@ -55,7 +56,11 @@ if [[ -n $CAPACITY_RATES ]]; then
   [[ ,$MECHS, == *,collector,* ]] && die "--capacity: the collector is rate-invariant (scraper mode); use perf and/or ebpf"
   MEASURED_REPS=$CAPACITY_REPS MAX_TRIES=1
 fi
-MECHS=${MECHS:-perf,ebpf,collector} SCOPES=${SCOPES:-narrow,wide}
+MECHS=${MECHS:-perf,ebpf,collector}
+# perftrace (perf trace alone) is wide only: default its scope, refuse --smoke, narrow and mixing.
+[[ $MECHS == perftrace ]] && SCOPES=${SCOPES:-wide}
+SCOPES=${SCOPES:-narrow,wide}
+perftrace_policy "$MECHS" "$SMOKE" "$SCOPES"
 export CAPACITY CAPACITY_RATES
 case $WL in
   nginx) WL_DIRNAME=nginx-wrk2 ;;

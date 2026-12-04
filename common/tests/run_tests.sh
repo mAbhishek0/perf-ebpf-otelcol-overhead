@@ -591,6 +591,78 @@ if [[ -n $PY ]]; then
   "$PY" -I "$LAPTOP_ROOT/fio/tests/test_fio_parse.py" >/dev/null 2>&1 && ok || bad "fio/tests/test_fio_parse.py (run it alone for details)"
 fi
 
+# --- perftrace mechanism (own subshell: its mech.sh redefines mech_*; PATH-stubbed perf and taskset) ---
+(
+  PT="$T/pt"; mkdir -p "$PT/bin" "$PT/b"
+  # stubs: taskset logs its arguments, creates the -o file like perf trace does, then idles; perf is only
+  # asked for its version
+  cat > "$PT/bin/taskset" <<'STUB'
+#!/usr/bin/env bash
+echo "taskset $*" >> "$PT_LOG"
+while (( $# )); do [[ $1 == -o ]] && : > "$2"; shift; done
+exec sleep 30
+STUB
+  printf '#!/usr/bin/env bash\necho "perf $*" >> "$PT_LOG"\necho "perf version 7.0.14"\n' > "$PT/bin/perf"
+  chmod +x "$PT/bin/taskset" "$PT/bin/perf"
+  export PT_LOG="$PT/log"; : > "$PT_LOG"; export PATH="$PT/bin:$PATH"
+  TRACER_CPUS=8,10 WORKLOAD_CPUS=0,2,4,6 PERF_TRACE_MMAP_PAGES=512
+  source "$LAPTOP_ROOT/nginx-wrk2/perftrace/scripts/mech.sh"
+  t_eq "perftrace MECH_NAME" perftrace "$MECH_NAME"
+  nb="$PT/b/n"; mkdir -p "$nb"; : > "$nb/mech.meta"
+  t_die "perftrace narrow refused" mech_attach narrow "$nb"
+  ( mech_attach narrow "$nb" ) 2>&1 | grep -q "perftrace is wide only" && ok || bad "perftrace narrow message"
+  t_eq "narrow starts nothing" 0 "$(wc -l < "$PT_LOG" | tr -d ' ')"
+  wb="$PT/b/w"; mkdir -p "$wb"; : > "$wb/mech.meta"
+  mech_attach wide "$wb"
+  t_eq "wide command, exactly" "taskset -c 8,10 perf trace --summary -m 512 -C 0,2,4,6 -o $wb/perf_trace.out" "$(cat "$PT_LOG")"
+  grep -q "perf record" "$PT_LOG" && bad "perftrace ran perf record" || ok
+  t_eq "one tracer pid" 1 "$(wc -l < "$wb/pids.tracer" | tr -d ' ')"
+  t_eq "scope recorded" wide "$(kv_get "$wb/mech.meta" PERF_CMD_SCOPE)"
+  t_eq "no perf.data" no "$([[ -e $wb/perf.data ]] && echo yes || echo no)"
+  # readiness: process alive and perf_trace.out present, no perf.data needed
+  t_ok "ready: alive + out file" _perftrace_ready "$wb"
+  rb="$PT/b/r"; mkdir -p "$rb"; sleep 30 & rp=$!; echo "$rp" > "$rb/pids.tracer"
+  t_die "not ready: no perf_trace.out" _perftrace_ready "$rb"
+  : > "$rb/perf_trace.out"; t_ok "ready without perf.data" _perftrace_ready "$rb"
+  kill -9 "$rp" 2>/dev/null; wait "$rp" 2>/dev/null
+  t_die "not ready: process dead" _perftrace_ready "$rb"
+  # detach: the stub ignores SIGINT, so the timeout path runs and DETACH_S is recorded
+  PERF_DETACH_TIMEOUT_S=1 mech_detach "$wb" 2>/dev/null
+  t_eq "detach kill recorded" yes "$(kv_has "$wb/mech.meta" DETACH_KILLED && echo yes || echo no)"
+  [[ $(kv_get "$wb/mech.meta" DETACH_S) =~ ^[0-9]+$ ]] && ok || bad "DETACH_S not recorded"
+  # stats on the fixture: no perf.data anywhere
+  sb="$PT/b/s"; mkdir -p "$sb"; : > "$sb/mech.meta"
+  cp "$LAPTOP_ROOT/common/tests/fixtures/perf_trace_summary.txt" "$sb/perf_trace.out"
+  mech_stats "$sb"; m="$sb/mech.stats"
+  t_eq "events = sum of per-thread events" 10000 "$(kv_get "$m" MECH_EVENTS)"
+  t_eq "lost = LOST n events" 7 "$(kv_get "$m" MECH_LOST)"
+  t_eq "drop rate" 0.000700 "$(kv_get "$m" MECH_DROP_RATE)"
+  t_eq "rec samples 0" 0 "$(kv_get "$m" MECH_REC_SAMPLES)"
+  t_eq "rec lost 0" 0 "$(kv_get "$m" MECH_REC_LOST)"
+  t_eq "rec loss records 0" 0 "$(kv_get "$m" MECH_REC_LOSS_RECORDS)"
+  t_eq "trace events" 10000 "$(kv_get "$m" MECH_TRACE_EVENTS)"
+  t_eq "trace lost" 7 "$(kv_get "$m" MECH_TRACE_LOST)"
+  t_eq "perftrace_calls = sum of calls column" 9990 "$(kv_get "$sb/mech.meta" PERFTRACE_CALLS)"
+  t_eq "exit ok" ok "$(kv_get "$m" MECH_EXIT)"
+  t_ok "sanity passes" mech_sanity "$sb"
+  t_eq "csv column hook" "perftrace_calls:PERFTRACE_CALLS:count" "$(mech_csv_columns)"
+  t_die "stats: no summary file" mech_stats "$PT/b/w"
+  : > "$sb/perf_trace.out"; t_die "stats: empty summary" mech_stats "$sb"
+  printf ' x (1), 5 events, 1.0%%\n' > "$sb/perf_trace.out"; t_die "stats: events but no calls table" mech_stats "$sb"
+  # the same plugin for the other two workloads
+  for wl in fio redis-memtier; do
+    ( source "$LAPTOP_ROOT/$wl/perftrace/scripts/mech.sh" && [[ $MECH_NAME == perftrace ]] && declare -F mech_csv_columns >/dev/null ) && ok || bad "$wl perftrace mech.sh"
+  done
+  # run_workload.sh policy: wide only, no --smoke, alone
+  t_ok  "policy: perftrace wide alone" perftrace_policy perftrace 0 wide
+  t_die "policy: --smoke refused" perftrace_policy perftrace 1 wide
+  t_die "policy: narrow refused" perftrace_policy perftrace 0 narrow,wide
+  t_die "policy: mixed with perf refused" perftrace_policy perf,perftrace 0 wide
+  t_ok  "policy: other mechanisms untouched" perftrace_policy perf,ebpf 1 narrow,wide
+  echo "$NPASS $NFAIL" > "$T/ptcount"
+)
+read -r NPASS NFAIL < "$T/ptcount" 2>/dev/null || bad "perftrace block aborted (no count file)"
+
 # --- redis workload (own file and counters, for the same reason as fio's) ---
 bash "$LAPTOP_ROOT/redis-memtier/tests/test_redis.sh" >/dev/null 2>&1 && ok || bad "redis-memtier/tests/test_redis.sh (run it alone for details)"
 if [[ -n $PY ]]; then
