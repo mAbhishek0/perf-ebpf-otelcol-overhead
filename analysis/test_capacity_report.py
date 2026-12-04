@@ -104,6 +104,64 @@ class Dec(unittest.TestCase):
         self.assertIn("Wilson 95 % lower bound of 0.61", text)
         self.assertIn("failure onset: 22500", text)
 
+    def _render(self, rows):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as f:
+            f.write("x\n")
+        try:
+            return c.render([("perf", c.analyse(rows, sat_min=55000))], [("perf", f.name)], fine=True)
+        finally:
+            os.unlink(f.name)
+
+    def test_headline_loss_first_and_grid_relabelled(self):
+        text = self._render(cell6(20000) + cell6(25000, bad={1}) + cell6(55000, a_tp=53900, b_tp=22900))
+        lines = text.splitlines()
+        i = next(n for n, l in enumerate(lines) if l.startswith("- headline loss (saturation cell, value)"))
+        self.assertIn("req/s: 57.5 %", lines[i])
+        self.assertTrue(all(not l.startswith("- ") for l in lines[i - 1:i]) or lines[i - 1].startswith("|"))
+        self.assertIn("- grid lower bound (traced first failed at 25000, relative to the saturation-cell "
+                      "untraced capacity): ", text)
+        self.assertNotIn("- throughput loss:", text)
+
+    def test_drifted_saturation_cell_flagged_value_kept(self):
+        rows = cell6(20000) + cell6(55000, a_tp=53900, b_tp=22900, verdict="drift")
+        r = c.analyse(rows, sat_min=55000)["wide"]
+        self.assertEqual(r["sat"][0]["untraced"], 53900)
+        self.assertTrue(r["sat"][0]["drifted"])
+        self.assertIn("bracket drifted: value reported, A-B-A stability not shown", self._render(rows))
+
+    def test_saturation_cell_missing_arm_prints_na(self):
+        rows = cell6(20000) + [x for x in cell6(55000, a_tp=53900, b_tp=22900) if x["traced"] == "1"]
+        r = c.analyse(rows, sat_min=55000)["wide"]
+        self.assertIsNone(r["sat"][0]["loss"])
+        text = self._render(rows)
+        self.assertIn("headline loss (saturation cell, value) at 55000 req/s: NA (no untraced runs", text)
+        rows2 = cell6(20000) + [x for x in cell6(55000, a_tp=53900, b_tp=22900) if x["traced"] == "0"]
+        self.assertIn("NA (no traced runs", self._render(rows2))
+
+    def test_saturation_cell_mixed_verdicts_rejected(self):
+        rows = cell6(20000) + cell6(55000, a_tp=53900, b_tp=22900)
+        rows[-1]["bracket_verdict"] = "drift"
+        with self.assertRaises(ValueError):
+            c.analyse(rows, sat_min=55000)
+
+    def test_sensitivity_is_all_but_one_for_any_n(self):
+        def cell4(rate, bad):
+            return ([row(rate, "A1"), row(rate, "A2")]
+                    + [row(rate, f"B{i}", errors=1 if i in bad else 0) for i in range(1, 5)])
+        r = c.analyse(cell4(20000, {1}) + cell4(22500, {1, 2}))["wide"]
+        self.assertTrue(r["rates"][0]["clean_b5"])   # 3 of 4: all but one
+        self.assertFalse(r["rates"][1]["clean_b5"])  # 2 of 4
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as f:
+            f.write("x\n")
+        try:
+            text = c.render([("perf", {"wide": r})], [("perf", f.name)], fine=True)
+        finally:
+            os.unlink(f.name)
+        self.assertIn("at least 3 of 4", text)
+        self.assertNotIn("at least 5 of 6", text)
+
     def test_tag_paths(self):
         self.assertTrue(c.csv_path("perf", "dec").endswith("/perf/capacity-dec/nginx_perf.csv"))
         self.assertTrue(c.csv_path("perf").endswith("/perf/capacity/nginx_perf.csv"))

@@ -88,7 +88,7 @@ tag everything above is unchanged and the November reports are byte-identical):
                  traced runs (the rule above, unchanged). Untraced k is reported
                  beside it (2 runs).
   Sensitivity    a labelled extra column and capacity under the looser rule
-                 "at least 5 of 6 traced runs clean" (bracket still ok).
+                 "all but one traced run clean" (k >= n - 1, i.e. at least 5 of 6; bracket still ok).
   Failure onset  the lowest rate with at least one failed traced run (k < 6);
                  a drift bracket is listed separately.
   Wilson         6 of 6 clean has a Wilson 95 % lower bound of 0.61 on the true
@@ -135,7 +135,6 @@ SATURATION_MIN_RATE = {"redis": 55000}
 # nginx's untraced capacity is not found by the grid: wrk2 plateaus near 50000 req/s
 # (pilot-2, 2026-11-08), so it stays "at least 50000, limited by the load generator".
 UNTRACED_FLOOR = {"nginx": 50000}
-LOOSE_MIN_CLEAN = 5  # sensitivity rule: at least 5 of 6 traced runs clean
 WILSON_Z = 1.959963984540054  # two-sided 95 %
 
 
@@ -235,7 +234,7 @@ def analyse(rows, sat_min=None, untraced_floor=None):
                 "k_a": k_a, "k_b": k_b,
                 "clean_a": stable and bool(a) and k_a == len(a),
                 "clean_b": stable and bool(b) and k_b == len(b),
-                "clean_b5": stable and bool(b) and k_b >= LOOSE_MIN_CLEAN,
+                "clean_b5": stable and len(b) >= 2 and k_b >= len(b) - 1,  # sensitivity: all but one
                 "p99_a": statistics.median(float(r["p99_ms"]) for r in a) if a else None,
                 "p99_b": statistics.median(float(r["p99_ms"]) for r in b) if b else None,
                 "gen_a": 100 * statistics.median(float(r["loadgen_cpu_cores"]) for r in a) / gen if a else None,
@@ -252,13 +251,18 @@ def analyse(rows, sat_min=None, untraced_floor=None):
                 cell = [r for r in all_rows if r["scope"] == scope and int(r["rate_target"]) == rate]
                 if not cell:
                     continue
+                verdicts = {r["bracket_verdict"] for r in cell}
+                if len(verdicts) != 1:
+                    raise ValueError(f"{scope} {rate}: mixed bracket verdicts {verdicts}")
                 a = [float(r["throughput"]) for r in cell if r["traced"] == "0"]
                 b = [float(r["throughput"]) for r in cell if r["traced"] == "1"]
-                u, t = statistics.median(a), statistics.median(b)
-                sat.append({"rate": rate, "verdict": cell[0]["bracket_verdict"], "n_a": len(a), "n_b": len(b),
-                            "untraced": u, "traced": t, "loss": (u - t) / u,
+                u = statistics.median(a) if a else None
+                t = statistics.median(b) if b else None
+                sat.append({"rate": rate, "verdict": verdicts.pop(), "n_a": len(a), "n_b": len(b),
+                            "drifted": cell[0]["bracket_verdict"] != "ok",
+                            "untraced": u, "traced": t, "loss": (u - t) / u if a and b else None,
                             "lost_max": max((int(r["mech_lost"]) for r in cell if r["traced"] == "1"), default=0)})
-        u_ref = sat[0]["untraced"] if sat else untraced_floor
+        u_ref = sat[0]["untraced"] if sat else untraced_floor  # None if the saturation cell has no untraced run
         out[scope] = {"ref_p99": ref_p99, "rates": per_rate, "sat": sat, "u_ref": u_ref,
                       "cap_a": capacity(per_rate, "clean_a"), "cap_b": cap_b,
                       "cap_b5": capacity(per_rate, "clean_b5"),
@@ -297,18 +301,28 @@ def interval_text(cap, fail):
     return f"{cap} <= C < {fail}"
 
 
+def _u(res):
+    """The untraced capacity U of the loss: the saturation cell's measured value, else the fixed
+    floor (nginx), else the grid's untraced capacity (November behaviour)."""
+    if res.get("sat"):
+        return res["u_ref"]
+    return res.get("u_ref") or res["cap_a"][0]
+
+
 def loss_bound(res):
     """-> (lower bound on the loss in rate units, the same in % of the untraced capacity,
     grid step at the traced failure), or (None, None, None) when undefined (no untraced
     capacity, or a traced arm that never failed). See the module docstring."""
-    ca, cb, fb = res.get("u_ref") or res["cap_a"][0], res["cap_b"][0], res["fail_b"]
+    ca, cb, fb = _u(res), res["cap_b"][0], res["fail_b"]
     if ca is None or fb is None:
         return None, None, None
     return ca - fb, 100 * (ca - fb) / ca, (fb - cb if cb is not None else None)
 
 
 def loss_text(res, top):
-    ca, fb = res.get("u_ref") or res["cap_a"][0], res["fail_b"]
+    ca, fb = _u(res), res["fail_b"]
+    if ca is None and res.get("sat"):
+        return "NA (no untraced runs in the saturation cell)"
     if ca is None:
         return "undefined: untraced not clean even at the lowest tested rate"
     if fb is None:
@@ -341,7 +355,7 @@ def fine_header(results):
              f"- k/{n}: traced runs clean at that rate, per arm. A rate is clean only if all {n} traced runs "
              "are clean and the bracket is ok.",
              f"- {n} of {n} clean has a Wilson 95 % lower bound of {wilson_lower(n, n):.2f} on the true clean rate.",
-             f"- Sensitivity (labelled, not the capacity rule): \"at least {LOOSE_MIN_CLEAN} of {n}\" traced runs clean.",
+             f"- Sensitivity (labelled, not the capacity rule): \"at least {n - 1} of {n}\" traced runs clean (all but one).",
              "- Failure onset: the lowest rate with at least one failed traced run."]
     if WL in UNTRACED_FLOOR:
         u = UNTRACED_FLOOR[WL]
@@ -355,6 +369,18 @@ def fine_header(results):
                      "untraced runs, traced capacity the median achieved throughput of the traced runs, and the loss is "
                      "(untraced - traced) / untraced, a value (not a bound).")
     return lines
+
+
+def sat_headline(sc):
+    """The headline loss of a saturation cell: a value, with NA and drift stated, never a crash."""
+    head = f"- headline loss (saturation cell, value) at {sc['rate']} {UNIT}: "
+    if sc["loss"] is None:
+        miss = "untraced" if not sc["n_a"] else "traced"
+        return head + f"NA (no {miss} runs in the cell)"
+    s = head + f"{100 * sc['loss']:.1f} %"
+    if sc["drifted"]:
+        s += "; bracket drifted: value reported, A-B-A stability not shown"
+    return s
 
 
 def render(results, inputs, fine=False, tag=None):
@@ -379,7 +405,7 @@ def render(results, inputs, fine=False, tag=None):
             if fine:
                 n = max(p["n_b"] for p in res["rates"])
                 lines += [f"| rate ({UNIT}) | bracket | traced clean k/{n} | traced clean | "
-                          f"traced clean, at least {LOOSE_MIN_CLEAN} of {n} (sensitivity) | untraced clean k/{res['rates'][0]['n_a']} "
+                          f"traced clean, at least {n - 1} of {n} (sensitivity) | untraced clean k/{res['rates'][0]['n_a']} "
                           "| untraced clean | p99 untraced (ms) | p99 traced (ms) "
                           "| gen CPU untraced (%) | gen CPU traced (%) | max lost (events) | median drop rate |",
                           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -399,6 +425,9 @@ def render(results, inputs, fine=False, tag=None):
                                  f"| {'yes' if p['clean_b'] else 'no'} | {fmt(p['p99_a'], 3)} | {fmt(p['p99_b'], 3)} "
                                  f"| {fmt(p['gen_a'], 1)} | {fmt(p['gen_b'], 1)} | {p['lost_max']} "
                                  f"| {fmt(p['drop_med'], 6)} |")
+            if fine:
+                for sc in res["sat"]:
+                    lines.append(sat_headline(sc))
             for arm, key in (("untraced", "a"), ("traced", "b")):
                 if fine and key == "a" and res["u_ref"]:
                     continue  # the grid does not find the untraced capacity; the line below states the one used
@@ -409,7 +438,8 @@ def render(results, inputs, fine=False, tag=None):
                 lines.append(f"- {arm} capacity ({UNIT}): {s}")
             if fine:
                 cap5, _, stray5 = res["cap_b5"]
-                lines.append(f"- traced capacity, at least {LOOSE_MIN_CLEAN} of 6 clean (sensitivity, not the rule): "
+                n_ = max(p["n_b"] for p in res["rates"])
+                lines.append(f"- traced capacity, at least {n_ - 1} of {n_} clean (sensitivity, not the rule): "
                              f"{interval_text(cap5, next((p['rate'] for p in res['rates'] if not p['clean_b5']), None))}")
                 onset = res["onset_run"]
                 lines.append(f"- failure onset: {onset if onset is not None else f'none up to {top}'} {UNIT} "
@@ -418,12 +448,16 @@ def render(results, inputs, fine=False, tag=None):
                 if drift:
                     lines.append(f"- drift brackets (both arms not clean): {', '.join(map(str, drift))} {UNIT}")
                 if res["sat"]:
-                    lines.append(f"- untraced capacity: {res['u_ref']:.0f} {UNIT} "
+                    lines.append(f"- untraced capacity: {fmt(res['u_ref'], 0)} {UNIT} "
                                  "(saturation cell, median achieved throughput)")
                 elif res["u_ref"]:
                     lines.append(f"- untraced capacity: at least {res['u_ref']} {UNIT} "
                                  "(fixed, generator-limited; not re-tested in this grid)")
-            lines.append(f"- throughput loss: {loss_text(res, top)}")
+            if fine and res["sat"]:
+                lines.append(f"- grid lower bound (traced first failed at {res['fail_b']}, relative to the "
+                             f"saturation-cell untraced capacity): {loss_text(res, top)}")
+            else:
+                lines.append(f"- throughput loss: {loss_text(res, top)}")
             lines.append(f"- traced throughput served above capacity (plateau): {plateau_text(res)}")
             lines.append(f"- drop onset: {res['onset'] if res['onset'] is not None else f'none up to {top}'} {UNIT}")
             if res["sat"]:
@@ -433,7 +467,8 @@ def render(results, inputs, fine=False, tag=None):
                           "|---|---|---|---|---|---|---|---|---|"]
                 for sc in res["sat"]:
                     lines.append(f"| {sc['rate']} | saturation cell | {sc['verdict']} | {sc['n_a']} | {sc['n_b']} "
-                                 f"| {sc['untraced']:.0f} | {sc['traced']:.0f} | {100 * sc['loss']:.1f} | {sc['lost_max']} |")
+                                 f"| {fmt(sc['untraced'], 0)} | {fmt(sc['traced'], 0)} "
+                                 f"| {fmt(None if sc['loss'] is None else 100 * sc['loss'], 1)} | {sc['lost_max']} |")
     return "\n".join(lines) + "\n"
 
 
