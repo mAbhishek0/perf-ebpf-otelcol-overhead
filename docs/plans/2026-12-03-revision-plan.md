@@ -46,7 +46,27 @@ Lab runs happen overnight on the laptop, so roughly one arm fits in one night.
 1. **Item 2:** reframe the collector as a control (recommended: OTLP push mode needs a span source in nginx and span counters in the stats, and fio has no natural span source, so it probably does not fit in December), or measure OTLP?
 2. **Item 5:** can the user download the five papers through the institute library? Week 3 depends on it.
 
+## Decisions (2026-12-04)
+
+Both open decisions above are settled, along with the choices for the other items.
+
+- **Item 2:** reframe the collector as a control in the title, abstract and text. OTLP push mode is stated as a limitation.
+- **Item 5:** the user downloaded the five papers through the library. All five were read in full on 2026-12-04. `paper/notes/related-work.md`, Related Work and Table I are updated, so no "abstract only" or "n/r" is left.
+- **Item 1:** `perf trace` alone, wide scope only, at all four rates, in two blocks, on all three workloads.
+- **Item 4:** the `bpf_stats` arm runs in both scopes and two blocks, with statistics enabled on the untraced and traced runs alike. If time runs short, narrow scope is dropped first.
+- **Item 6:** bpftrace as the second eBPF tool, wide scope only.
+- **Item 8:** nginx and redis with a grid step of 1000 req/s and six traced runs per rate. fio is skipped, because the disk limits it first. The nginx eBPF limit is re-tested, because it rests on one run.
+- **Item 9:** bound the coordinated-omission effect from the existing data first. An open-loop generator runs for one night only if the bound is too loose.
+- **Item 10, the co-location lesson:** dropped as a contribution. One sentence stays, explaining why the load generator has its own cores.
+- **Item 10, the two unexplained effects:** the collector's nginx p99 at E3, and redis's two latency levels. Whether to investigate them waits for a time estimate.
+- **Item 3:** an exact stratified permutation test on the difference between mechanisms' per-run ratios, with a 95 % confidence interval and the Benjamini-Hochberg correction.
+- **Venue:** the target is ICPE (the ACM/SPEC International Conference on Performance Engineering). The professor's review is fixed first, and venue-specific cutting comes after.
+- **Zenodo DOI:** yes, at the final release.
+
 ## Not yet recorded
+
+**Update 2026-12-04:** both points below are now settled. The course version was submitted with both authors named; the submission date was not recorded. The author change is committed as `26d48871` (README timeline 95).
+
 
 - Whether the course submission (paper task 16, step 6) was made. The review suggests the paper reached a reader, but the submission itself is not recorded in the timeline.
 - `paper/main.tex` has an uncommitted change by the user that adds a second author and full affiliations. It was left untouched on 2026-12-03.
