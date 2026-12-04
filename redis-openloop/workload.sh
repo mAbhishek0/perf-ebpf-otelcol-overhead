@@ -50,7 +50,9 @@ wl_preflight() {
 }
 
 # The generator's PID goes to pids.gen as soon as it exists (loadgen_cpu_cores),
-# as memtier's wl_measure does. A non-zero exit means requests went unanswered.
+# as memtier's wl_measure does. A non-zero exit means redis sent an error reply;
+# requests left unanswered after the drain are NOT fatal: they are counted in the
+# percentiles as a lower bound and flagged in ol_incomplete.
 wl_measure() {
   local rate=$1 b=$2 rc=0
   _ol_args "$rate" "$STEADY_S" "$b/ol.json"
@@ -90,11 +92,16 @@ wl_provenance() {
   kv_put "$f" OLREDIS_BUILD "$(_prov_cmd cat "$OLREDIS_STAMP")"
 }
 
-# memtier's columns, then one more: sends deferred because the pipeline was full.
+# memtier's columns, then three more:
+#   ol_late_sends       sends deferred because the pipeline cap was full
+#   ol_incomplete       requests unanswered after the drain (0 in a healthy run)
+#   ol_send_lag_p99_ms  p99 of actual write time minus scheduled time
 wl_csv_columns() {
   _memtier_wl_csv_columns
-  printf '%s\n' 'ol_late_sends:OL_LATE_SENDS:count'
+  printf '%s\n' 'ol_late_sends:OL_LATE_SENDS:count' 'ol_incomplete:OL_INCOMPLETE:count' \
+                'ol_send_lag_p99_ms:OL_SEND_LAG_P99_MS:ms'
 }
+
 
 wl_schema_json() {
   _memtier_wl_schema_json

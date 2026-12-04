@@ -72,7 +72,7 @@ static int64_t keys = 1000000;
 static int data_size = 32;
 static int set_w = 1, get_w = 10;   /* --ratio SET:GET */
 static uint64_t seed = 1;
-static double drain_s = 10.0;
+static double drain_s = 10.0;   /* seconds, fractional allowed */
 static const char *json_out = NULL;
 static int dry = 0, pct_stdin = 0;
 
@@ -121,6 +121,8 @@ static struct conn *cs;
 static int ep;
 static int64_t t0, n_total, n_sent, n_done, n_late, n_err;
 static int64_t *lat; static int64_t nlat, n_done_in_window;
+static uint8_t *done_flag;                  /* per send number: reply received */
+static int64_t *lag; static int64_t nlag;   /* per send: actual write time minus scheduled time */
 static int64_t win_end;
 
 static void out_append(struct conn *c, const char *b, size_t n) {
@@ -156,6 +158,8 @@ static void issue(int ci, int64_t i) {
   struct conn *c = &cs[ci];
   char buf[256 + sizeof valbuf]; int n;
   char key[32]; int kl = snprintf(key, sizeof key, "memtier-%" PRId64, key_of(i));
+  int64_t lg = mono_ns() - (t0 + offset_ns(i));   /* send lag: how late this send really left */
+  lag[nlag++] = lg < 0 ? 0 : lg;
   if (op_is_set(i)) {
     n = snprintf(buf, 256, "*3\r\n$3\r\nSET\r\n$%d\r\n%s\r\n$%d\r\n", kl, key, data_size);
     memcpy(buf + n, valbuf, (size_t)data_size); n += data_size;
@@ -214,6 +218,7 @@ static void parse_replies(int ci, int64_t now) {
     pos += total;
     int64_t l = now - (t0 + offset_ns(i));
     lat[nlat++] = l < 0 ? 0 : l;
+    done_flag[i] = 1;
     if (now <= win_end) n_done_in_window++;
     n_done++;
     c->ih = (c->ih + 1) % cap; c->inum--;
@@ -254,7 +259,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(o, "--keys")) keys = parse_i(v, o);
     else if (!strcmp(o, "--data-size")) data_size = (int)parse_i(v, o);
     else if (!strcmp(o, "--seed")) seed = (uint64_t)parse_i(v, o);
-    else if (!strcmp(o, "--drain-s")) drain_s = (double)parse_i(v, o);
+    else if (!strcmp(o, "--drain-s")) drain_s = strtod(v, NULL);
     else if (!strcmp(o, "--json-out")) json_out = v;
     else if (!strcmp(o, "--ratio")) {
       if (sscanf(v, "%d:%d", &set_w, &get_w) != 2 || set_w < 0 || get_w < 0 || set_w + get_w == 0)
@@ -291,7 +296,9 @@ int main(int argc, char **argv) {
   signal(SIGPIPE, SIG_IGN);
   cs = calloc((size_t)nconn, sizeof *cs);
   lat = malloc((size_t)n_total * sizeof *lat);
-  if (!cs || !lat) die("out of memory");
+  lag = malloc((size_t)n_total * sizeof *lag);
+  done_flag = calloc((size_t)n_total, 1);
+  if (!cs || !lat || !lag || !done_flag) die("out of memory");
   ep = epoll_create1(0);
   struct sockaddr_in sa = { .sin_family = AF_INET, .sin_port = htons((uint16_t)port) };
   if (inet_pton(AF_INET, host, &sa.sin_addr) != 1) die("--host must be an IPv4 address");
@@ -316,7 +323,7 @@ int main(int argc, char **argv) {
   t0 = m0 + 200000000LL;
   win_end = t0 + duration * 1000000000LL;
   int64_t hard_end = win_end + (int64_t)(drain_s * 1e9);
-  int64_t next_i = 0;
+  int64_t next_i = 0, armed_due = -1;
   struct epoll_event evs[128];
   for (;;) {
     int64_t now = mono_ns();
@@ -327,7 +334,7 @@ int main(int argc, char **argv) {
       struct itimerspec its; memset(&its, 0, sizeof its);
       int64_t due = t0 + offset_ns(next_i);
       its.it_value.tv_sec = due / 1000000000LL; its.it_value.tv_nsec = due % 1000000000LL;
-      timerfd_settime(tfd, TFD_TIMER_ABSTIME, &its, NULL);
+      if (due != armed_due) { timerfd_settime(tfd, TFD_TIMER_ABSTIME, &its, NULL); armed_due = due; }
       timeout = -1;
     }
     int n = epoll_wait(ep, evs, 128, timeout);
@@ -349,7 +356,14 @@ int main(int argc, char **argv) {
       }
     }
   }
+  /* Requests still unanswered at hard_end: their latency is at least
+   * hard_end - scheduled, a lower bound. Counted so the tail is never
+   * understated; the row is flagged by `incomplete`. */
+  int64_t n_answered = n_done;
+  for (int64_t i = 0; i < n_total; i++)
+    if (!done_flag[i]) { int64_t l = hard_end - (t0 + offset_ns(i)); lat[nlat++] = l < 0 ? 0 : l; }
   qsort(lat, (size_t)nlat, sizeof *lat, cmp64);
+  qsort(lag, (size_t)nlag, sizeof *lag, cmp64);
   double ach = (double)n_done_in_window / (double)duration;
   FILE *f = json_out ? fopen(json_out, "w") : stdout;
   if (!f) die("cannot open --json-out");
@@ -358,16 +372,19 @@ int main(int argc, char **argv) {
     " \"pipeline_cap\": %d, \"keys\": %" PRId64 ", \"data_size\": %d, \"ratio_set_get\": \"%d:%d\", \"seed\": %" PRIu64 ",\n"
     " \"percentile_rule\": \"exact order statistic, nearest rank: x[ceil(n*p/100)-1] of the n sorted latencies\",\n"
     " \"latency_origin\": \"scheduled send time\",\n"
+    " \"incomplete_rule\": \"a request unanswered after the drain counts with latency (end of drain - scheduled time), a lower bound\",\n"
     " \"sent\": %" PRId64 ", \"count\": %" PRId64 ", \"incomplete\": %" PRId64 ", \"errors\": %" PRId64 ",\n"
+    " \"send_lag_p99_ms\": %.6f, \"send_lag_max_ms\": %.6f,\n"
     " \"achieved_rate\": %.3f, \"late_sends\": %" PRId64 ",\n"
     " \"p50_ms\": %.6f, \"p99_ms\": %.6f, \"p999_ms\": %.6f, \"max_ms\": %.6f,\n"
     " \"window_start_mono_ns\": %" PRId64 ", \"window_end_mono_ns\": %" PRId64 ",\n"
     " \"window_start_wall_s\": %.6f, \"window_end_wall_s\": %.6f}\n",
     SCHEMA_VERSION, rate, nconn, duration, cap, keys, data_size, set_w, get_w, seed,
-    n_sent, nlat, n_total - nlat, n_err, ach, n_late,
+    n_sent, n_answered, n_total - n_answered, n_err,
+    nearest_rank(lag, nlag, 990) / 1e6, nlag ? lag[nlag - 1] / 1e6 : 0.0, ach, n_late,
     nearest_rank(lat, nlat, 500) / 1e6, nearest_rank(lat, nlat, 990) / 1e6,
     nearest_rank(lat, nlat, 999) / 1e6, nlat ? lat[nlat - 1] / 1e6 : 0.0,
     t0, win_end, w0 + (double)(t0 - m0) / 1e9, w0 + (double)(win_end - m0) / 1e9);
   if (json_out) fclose(f);
-  return n_done < n_total ? 1 : 0;
+  return n_err > 0 ? 1 : 0;   /* error replies fail the run; unanswered requests are flagged, not fatal */
 }

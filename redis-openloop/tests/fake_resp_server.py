@@ -19,8 +19,13 @@ ap.add_argument("port_file")
 ap.add_argument("--delay-ms", type=float, default=5.0)
 ap.add_argument("--stall-at", type=float, default=-1.0)
 ap.add_argument("--stall-for", type=float, default=0.0)
+ap.add_argument("--byte-at-a-time", action="store_true", help="write each reply one byte at a time")
+ap.add_argument("--miss-every", type=int, default=0, help="every Nth GET returns $-1 (a miss)")
+ap.add_argument("--err-at", type=int, default=0, help="the Nth request (counted over all connections) gets -ERR")
+ap.add_argument("--service-ms", type=float, default=0.0, help="serialised service time per request: capacity is 1000/service-ms req/s")
 args = ap.parse_args()
 first = [None]
+state = {"n": 0, "gets": 0, "free": 0.0}
 
 
 async def read_command(r):
@@ -51,8 +56,13 @@ async def handle(r, w):
             now = time.monotonic()
             if due > now:
                 await asyncio.sleep(due - now)
-            w.write(data)
-            await w.drain()
+            if args.byte_at_a_time:
+                for k in range(len(data)):
+                    w.write(data[k:k + 1])
+                    await w.drain()
+            else:
+                w.write(data)
+                await w.drain()
 
     wt = asyncio.ensure_future(writer())
     try:
@@ -66,7 +76,20 @@ async def handle(r, w):
                 s1 = s0 + args.stall_for
                 if s0 <= time.monotonic() < s1:
                     due = max(due, s1)
-            data = b"+OK\r\n" if cmd[0].upper() == b"SET" else b"$32\r\n" + b"x" * 32 + b"\r\n"
+            state["n"] += 1
+            if args.service_ms > 0:
+                due = max(due, state["free"])
+                state["free"] = due + args.service_ms / 1000.0
+            if args.err_at and state["n"] == args.err_at:
+                data = b"-ERR fake error\r\n"
+            elif cmd[0].upper() == b"SET":
+                data = b"+OK\r\n"
+            else:
+                state["gets"] += 1
+                if args.miss_every and state["gets"] % args.miss_every == 0:
+                    data = b"$-1\r\n"
+                else:
+                    data = b"$32\r\n" + b"x" * 32 + b"\r\n"
             await q.put((due, data))
     finally:
         await q.put(None)
