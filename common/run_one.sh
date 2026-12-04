@@ -24,7 +24,7 @@ run_one() {
 
   # No trap here: the entry script's single EXIT trap calls run_abort_cleanup
   # (a trap set here would replace the one that reverts the host).
-  RUN_BUNDLE=$b RUN_ATTACHED=0 RUN_SAMPLING=0 RUN_ACTIVE=1
+  RUN_BUNDLE=$b RUN_ATTACHED=0 RUN_SAMPLING=0 RUN_WINDOW=0 RUN_ACTIVE=1
 
   stage "$id power";    power_gate "$b"
   stage "$id cooldown"; cooldown_wait "$b"
@@ -41,13 +41,13 @@ run_one() {
   net_snap > "$b/net_before.txt"
   # Optional hooks (perftrace, ebpfstats): act right around the sampler, so the
   # window itself is unchanged for mechanisms that define none.
-  declare -F mech_window_open >/dev/null && mech_window_open "$b"
+  if declare -F mech_window_open >/dev/null; then mech_window_open "$b" || die "mech_window_open failed"; RUN_WINDOW=1; fi
   stage "$id measure"; sample_start "$b"; RUN_SAMPLING=1
   t0=$(date +%s.%N)
   wl_measure "$rate" "$b"
   t1=$(date +%s.%N)
   sample_stop "$b"; RUN_SAMPLING=0
-  declare -F mech_window_close >/dev/null && mech_window_close "$b"
+  if declare -F mech_window_close >/dev/null; then RUN_WINDOW=0; mech_window_close "$b" || die "mech_window_close failed"; fi
   u1=$(cgroup_usec "$(cat "$b/cgroup_path")")
   net_snap > "$b/net_after.txt"
   power_end "$b"
@@ -95,6 +95,7 @@ run_abort_cleanup() {
   RUN_ACTIVE=0
   (( RUN_SAMPLING )) && sample_stop "$RUN_BUNDLE" || true
   (( RUN_ATTACHED )) && mech_detach "$RUN_BUNDLE" || true
+  (( ${RUN_WINDOW:-0} )) && { mech_window_close "$RUN_BUNDLE" || true; }
   [[ -f "$RUN_BUNDLE/pids.gen" ]] && kill "$(cat "$RUN_BUNDLE/pids.gen")" 2>/dev/null || true
   wl_stop || true
   [[ -f "$RUN_BUNDLE/DONE" ]] || touch "$RUN_BUNDLE/INCOMPLETE"

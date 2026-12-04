@@ -120,12 +120,13 @@ collect() {
         IFS=: read -r name src key <<<"$col"
         f="$b/$(_col_file "$src")"
         if [[ $src == verdict ]]; then val=$(kv_get "$v" VERDICT)
-        elif [[ ( $src == mech || $src == mechcol ) && $traced == 0 ]]; then val=NA
+        elif [[ $src == mech && $traced == 0 ]]; then val=NA
+        elif [[ $src == mechcol && $traced == 0 ]]; then if kv_has "$f" "$key"; then val=$(kv_get "$f" "$key"); else val=NA; fi
         elif [[ $LATE_KEYS == *" $key "* ]] && ! kv_has "$b/run_meta.env" RUN_SCHEMA; then val=NA
         else val=$(kv_get "$f" "$key") || die "collect: $b lacks $key"
         fi
         # hook columns must be non-negative plain decimal numbers; a future text column needs this rule widened
-        if [[ ( $src == wlcol || ( $src == mechcol && $traced != 0 ) ) && ! $val =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+        if [[ ( $src == wlcol || ( $src == mechcol && $val != NA ) ) && ! $val =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
           die "collect: $b $key='$val' is not a non-negative number"
         fi
         line+="${line:+,}$(_csvq "$val")"

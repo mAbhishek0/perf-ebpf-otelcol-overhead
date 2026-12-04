@@ -538,6 +538,49 @@ read -r NPASS NFAIL < "$T/wcount" 2>/dev/null || bad "window hook block aborted 
 )
 read -r NPASS NFAIL < "$T/bcount" 2>/dev/null || bad "bpf_stats block aborted (no count file)"
 
+(
+  # abort inside the window still closes it (RUN_WINDOW); a failing hook aborts
+  source "$LAPTOP_ROOT/common/run_one.sh"
+  order="$T/abort_order"; : > "$order"; rd="$T/abort_rd"; mkdir -p "$rd"
+  run_id() { echo atest; }; level_rate() { echo 1000; }; log() { :; }; stage() { :; }
+  power_gate() { :; }; cooldown_wait() { :; }; wl_ramp() { :; }; wl_stop() { :; }
+  cgroup_usec() { echo 0; }; net_snap() { :; }
+  wl_start() { echo /x > "$1/cgroup_path"; }
+  sample_start() { :; }; sample_stop() { echo sample_stop >> "$order"; }
+  mech_window_open() { echo window_open >> "$order"; }; mech_window_close() { echo window_close >> "$order"; }
+  wl_measure() { exit 3; }
+  ( trap run_abort_cleanup EXIT; run_one nginx perf narrow 1 1 A1 "$rd" >/dev/null 2>&1 )
+  t_eq "abort in window: close hook still runs" "window_open sample_stop window_close" "$(tr '\n' ' ' < "$order" | sed 's/ $//')"
+  # a failing open hook aborts even when run_one is called under `if`
+  : > "$order"; rm -rf "$rd/raw"
+  mech_window_open() { return 1; }; wl_measure() { echo measured >> "$order"; }
+  if ( run_one nginx perf narrow 1 1 A1 "$rd" >/dev/null 2>&1 ); then bad "failing mech_window_open did not abort"; else ok; fi
+  t_eq "failing open hook: window never measured" "" "$(cat "$order")"
+  echo "$NPASS $NFAIL" > "$T/acount"
+)
+read -r NPASS NFAIL < "$T/acount" 2>/dev/null || bad "abort hook block aborted (no count file)"
+
+(
+  # mechcol on untraced runs: read from mech.meta when the key is there, else NA
+  RD="$T/mc"; mkdir -p "$RD/raw"
+  mech_csv_columns() { echo 'bpf_stats_on:BPF_STATS_ENABLED:flag'; }
+  for r in A1 B1 A2; do mk_bundle "$r"; done
+  kv_put "$RD/raw/$(run_id nginx perf narrow 1 1 A1)/mech.meta" BPF_STATS_ENABLED 1
+  kv_put "$RD/raw/$(run_id nginx perf narrow 1 1 B1)/mech.meta" BPF_STATS_ENABLED 1
+  vf="$RD/raw/$(run_id nginx perf narrow 1 1 X)"; vf="${vf%_try1_X}_try1.verdict"; kv_put "$vf" VERDICT ok
+  collect nginx perf "$RD" >/dev/null 2>&1
+  t_eq "untraced with key: 1" '"1"' "$(grep '_A1' "$RD/nginx_perf.csv" | awk -F, '{print $NF}')"
+  t_eq "untraced without key: NA" '"NA"' "$(grep '_A2' "$RD/nginx_perf.csv" | awk -F, '{print $NF}')"
+  t_eq "traced with key: 1" '"1"' "$(grep '_B1' "$RD/nginx_perf.csv" | awk -F, '{print $NF}')"
+  kv_put "$RD/raw/$(run_id nginx perf narrow 1 1 A2)/mech.meta" BPF_STATS_ENABLED x
+  t_die "untraced non-numeric dies" collect nginx perf "$RD"
+  rm -f "$RD/raw/$(run_id nginx perf narrow 1 1 A2)/mech.meta"
+  : > "$RD/raw/$(run_id nginx perf narrow 1 1 B1)/mech.meta"
+  t_die "traced without key dies" collect nginx perf "$RD"
+  echo "$NPASS $NFAIL" > "$T/ccount"
+)
+read -r NPASS NFAIL < "$T/ccount" 2>/dev/null || bad "mechcol collect block aborted (no count file)"
+
 # --- nginx x collector plugin (its own file; runs standalone too) ---
 source "$LAPTOP_ROOT/nginx-wrk2/collector/tests/test_mech.sh"
 
