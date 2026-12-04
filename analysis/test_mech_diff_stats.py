@@ -122,6 +122,12 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(hi, m.cell_obs(ca, 0.0) + m.NUISANCE_TRUNC)
         self.assertFalse(m.mech_ci(self.FIX_A, m.GAMMA / 2)[2])
 
+    def test_quantised_note(self):
+        r = m.test_cell_pair(cell([1, 1], [2] * 6), cell([1, 1], [3] * 6))
+        self.assertIn("quantised", r["ci_note"])
+        r = m.test_cell_pair(self.FIX_A, self.FIX_B)
+        self.assertNotIn("quantised", r["ci_note"])
+
     def test_edge_scan(self):
         # monotone: p = 1 up to 1.0, then 0.001; crossing found to 1e-6
         v, note = m._edge(lambda x: 1.0 if x <= 1.0 else 0.001, 0.0, +1)
@@ -144,7 +150,7 @@ class T(unittest.TestCase):
 
         def bracket(theta):
             return ([math.exp(rng.gauss(0, 0.03)) for _ in range(2)],
-                    [math.exp(0.3 + rng.gauss(0, 0.03)) for _ in range(6)])
+                    [math.exp(theta + rng.gauss(0, 0.03)) for _ in range(6)])
         rej = 0
         for _ in range(200):
             ca, cb = [bracket(0.3) for _ in range(2)], [bracket(0.3) for _ in range(2)]

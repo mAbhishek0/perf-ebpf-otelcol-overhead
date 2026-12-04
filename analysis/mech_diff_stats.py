@@ -66,10 +66,10 @@ Method (sup-p randomization test with a Berger-Boos nuisance set, inverted for t
                   p(delta0) = min(1, max over a 21-point equally spaced grid
                               on C(delta0) of p(theta, delta0)  +  g),
               and p(delta0) = g if C(delta0) is empty. This test has size at
-              most alpha (Berger & Boos 1994). The grid is a discretisation of
-              the supremum, so the guarantee holds for the grid up to its
-              resolution; a seeded simulation (test_validity_under_null)
-              checks the rejection rate. The grid bounds recorded per test
+              most alpha (Berger & Boos 1994), approximately, given the 21-point
+              grid and the truncation described below (the grid discretises the
+              supremum; a seeded simulation (test_validity_under_null)
+              checks the rejection rate). The grid bounds recorded per test
               (theta_lo, theta_hi) are those of C(0), the set used for the
               p-value (delta0 = 0); the CI inversion evaluates other delta0
               with their own C(delta0). They are empty when C(0) is empty.
@@ -77,24 +77,33 @@ Method (sup-p randomization test with a Berger-Boos nuisance set, inverted for t
               smallest attainable p of one mechanism's test is 1/784 = 0.00128,
               so a per-mechanism CI at level 1 - g/2 with g/2 = 0.0005 can
               never exclude any theta: it would be the whole line. g/2 must
-              exceed 1/784 (and 2/784 to be safe against a tie); g = 0.005
-              gives g/2 = 0.0025, which is above 1/784. One cell
+              exceed 1/784; g = 0.005 gives g/2 = 0.0025, which is above it. One cell
               still has an unbounded per-mechanism CI at that level: nginx
               wide E4 p99 for perf, where one outlier run (256.77 ms) keeps p
               at about 0.05 however far theta is moved. Such a side is cut at
               est +- 8 (log scale) and the row's ci_note says "nuisance set
               truncated"; the Berger-Boos guarantee then holds only for true
               thetas inside the cut. The price
-              is that p can never be below g, so the smallest p is about 0.0063.
+              is that p is never below g. A p of exactly g = 0.005 marks an
+              EMPTY nuisance set C(0) (the two mechanisms' 99.75 % CIs cannot
+              be reconciled); otherwise p >= g + 1/614656.
   CI          By inversion on delta0: the set of delta0 with p(delta0) >= 0.05.
               Each side is found by first scanning p on 40 equally spaced
               points over est +- 4 (log scale), taking the outermost point
               with p >= 0.05, and bisecting to 1e-6 between it and the next
               point. If p re-enters above 0.05 beyond an earlier crossing, the
               outermost crossing is used and the row is flagged in ci_note
-              (nonmonotone). If p is still >= 0.05 at est +- 4 the side is
-              unbounded: the CSV field is empty, ci_note says "unbounded" and
-              the markdown prints "unbounded"; no number is invented.
+              (nonmonotone). If p is still >= 0.05 at est +- 4 the side lies
+              beyond the scan limit (est +- 4, log scale): the CSV field is
+              empty, ci_note says "unbounded" (meaning beyond that limit, not
+              proven infinite) and the markdown prints "beyond scan limit";
+              no number is invented.
+  Quantised   If, in every bracket of a cell and for both mechanisms, all A
+              runs share one value and all B runs share one value (the metric
+              is quantised, e.g. fio p50 in whole microseconds), every
+              re-dealing gives the same few values and the CIs collapse to a
+              sliver (fio narrow E1 p50: [-2.57514 %, -2.57507 %]). The numbers
+              are kept and ci_note says "quantised (all runs of a role tied)".
   Family      F1 = perf versus eBPF: 3 workloads x 2 scopes x 4 levels x 4
               metrics (workload CPU, p50, p99, p999) = 96 tests, one
               Benjamini-Hochberg correction over all 96 (--workload all, the
@@ -143,7 +152,7 @@ CI_TOL = 1e-6
 GAMMA = 0.005   # Berger-Boos level (see docstring: 0.001 cannot give bounded CIs)
 SCAN = 4.0     # CI scan range around the estimate (log scale)
 SCAN_N = 40    # scan points per side
-NUISANCE_TRUNC = 8.0  # an unbounded per-mechanism CI side is cut at est +- 8 (log scale)
+NUISANCE_TRUNC = 8.0  # a per-mechanism CI side that never falls below alpha is cut at est +- 8 (log scale)
 WORKLOAD_ORDER = ["nginx", "fio", "redis"]
 FAMILY_NAME = {("perf", "ebpf"): "F1", ("perftrace", "ebpf"): "F2", ("bpftrace", "ebpf"): "F3"}
 COLS = ["scope", "level", "metric", "est_A_pct", "est_B_pct", "diff_pct", "ci_lo_pct", "ci_hi_pct",
@@ -321,6 +330,9 @@ def test_cell_pair(cell_A, cell_B):
     lo, hi, note = diff_ci_ex(cell_A, cell_B, cis=cis)
     grid = nuisance_grid(cis, 0.0)
     pct = lambda x: None if math.isinf(x) else 100 * math.expm1(x)
+    tied = all(len(set(g)) == 1 for c in (cell_A, cell_B) for br in c for g in br)
+    if tied:
+        note = ";".join(x for x in (note, "quantised (all runs of a role tied)") if x)
     return {"est_A_pct": 100 * math.expm1(ra), "est_B_pct": 100 * math.expm1(rb),
             "diff_pct": 100 * math.expm1(ra - rb), "ci_lo_pct": pct(lo), "ci_hi_pct": pct(hi),
             "p": bb_p(cell_A, cell_B, 0.0, cis),
@@ -423,8 +435,8 @@ def render(pair, scopes, per_wl, floors, family):
         f"g = {GAMMA}, {GRID_N}-point grid on it; theta_lo, theta_hi (log scale) are the grid of C(0), the set "
         f"of the p-value ({gb})",
         "# sup-p randomization test, two-sided as nginx_stats.strata_perm_p; CI by scan (est +- 4, 40 points) "
-        "and bisection to 1e-6; empty CI field + ci_note = unbounded; diff_pct = 100 * (exp(delta) - 1); "
-        f"floor scaled by sqrt(2) for a difference; {unb} test(s) with an unbounded CI side",
+        "and bisection to 1e-6; empty CI field + ci_note = unbounded (beyond the scan limit est +- 4, log scale, not proven infinite); diff_pct = 100 * (exp(delta) - 1); "
+        f"floor scaled by sqrt(2) for a difference; {unb} test(s) with a CI side beyond the scan limit",
         "# " + q_note]
     files = {}
     for wl, rows in per_wl.items():
@@ -439,8 +451,8 @@ def render(pair, scopes, per_wl, floors, family):
                "| metric | pairs | single-run SD % | floor % |", "|---|---|---|---|"]
         md += [f"| {m} | {floors[wl][m]['n_pairs']} | {floors[wl][m]['sd_run_pct']:.2f} | "
                f"{floors[wl][m]['floor_pct']:.2f} |" for m in ns.TESTED]
-        ci = lambda r: (f"[{ns.fmt(r['ci_lo_pct']) if r['ci_lo_pct'] is not None else 'unbounded'}, "
-                        f"{ns.fmt(r['ci_hi_pct']) if r['ci_hi_pct'] is not None else 'unbounded'}]")
+        ci = lambda r: (f"[{ns.fmt(r['ci_lo_pct']) if r['ci_lo_pct'] is not None else 'beyond scan limit'}, "
+                        f"{ns.fmt(r['ci_hi_pct']) if r['ci_hi_pct'] is not None else 'beyond scan limit'}]")
         md += ["", "## Per cell", "",
                f"| scope | level | metric | {a} % | {b} % | diff % [95 % CI] | p | q | verdict |",
                "|---|---|---|---|---|---|---|---|---|"]
