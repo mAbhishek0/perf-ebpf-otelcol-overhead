@@ -1,0 +1,51 @@
+20:51:08 [ebpfstats-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+20:51:08 [ebpfstats-check|preflight] preflight
+20:51:08 [ebpfstats-check|preflight]   [ok]   on AC power
+20:51:08 [ebpfstats-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+20:51:08 [ebpfstats-check|preflight]   [ok]   TLP not active
+20:51:08 [ebpfstats-check|preflight]   [ok]   unattended-upgrades not active
+20:51:08 [ebpfstats-check|preflight]   [ok]   no noisy processes
+20:51:08 [ebpfstats-check|preflight]   [ok]   no graphical session
+20:51:08 [ebpfstats-check|preflight]   [ok]   package 38 °C
+20:51:08 [ebpfstats-check|preflight]   [ok]   48133 MB free
+20:51:08 [ebpfstats-check|preflight]   [ok]   BPF JIT on
+20:51:08 [ebpfstats-check|preflight]   [ok]   docker reachable
+20:51:08 [ebpfstats-check|preflight]   [ok]   wrk2 with -R
+20:51:08 [ebpfstats-check|preflight]   [ok]   nginx:1.24 id matches
+20:51:08 [ebpfstats-check|preflight]   [ok]   port 8080 free
+20:51:08 [ebpfstats-check|preflight]   [ok]   BCC python bindings (0.35.0)
+20:51:08 [ebpfstats-check|preflight]   [ok]   kprobe target tcp_sendmsg
+20:51:08 [ebpfstats-check|preflight]   [ok]   kprobe target tcp_recvmsg
+20:51:08 [ebpfstats-check|preflight]   [ok]   tracepoint raw_syscalls
+20:51:08 [ebpfstats-check|preflight]   [ok]   bpf_jit_enable=1
+20:51:08 [ebpfstats-check|preflight]   [ok]   bpf_jit_harden=0
+20:51:08 [ebpfstats-check|preflight]   [ok]   tracer sources present (nginx_probes.c)
+20:51:08 [ebpfstats-check|preflight] preflight passed
+20:51:09 [ebpfstats-check|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+20:51:09 [ebpfstats-check|host setup] clock floor requested at 2900000 kHz
+20:51:09 [ebpfstats-check|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+20:51:10 [ebpfstats-check|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+20:51:14 [ebpfstats-check|host setup] clock under load: 2894569 kHz (ok)
+20:51:14 [ebpfstats-check|host setup] host configured
+20:51:14 [ebpfstats-check|host setup] === ebpfstats narrow E1 (5000) ===
+20:51:57 [ebpfstats-check|narrow E1 detach] narrow E1: events 298977, lost 0, bpf run_time_ns 1008666682
+20:51:57 [ebpfstats-check|narrow E1 detach] === ebpfstats wide E1 (5000) ===
+20:52:40 [ebpfstats-check|wide E1 detach] wide E1: events 1143307, lost 0, bpf run_time_ns 3088998301
+20:52:40 [ebpfstats-check|wide E1 detach] === ebpfstats narrow E4 (40000) ===
+/home/ab/Downloads/perf-ebpf-otelcol-overhead/common/lib.sh: line 205: echo: write error: Broken pipe
+20:53:23 [ebpfstats-check|narrow E4 detach] narrow E4: events 2390285, lost 0, bpf run_time_ns 6067026234
+20:53:23 [ebpfstats-check|narrow E4 detach] === ebpfstats wide E4 (40000) ===
+20:54:06 [ebpfstats-check|wide E4 detach] wide E4: events 8828585, lost 0, bpf run_time_ns 19937780359
+# ebpfstats check nginx 20261204-205103  kernel 7.0.0-44-generic
+# narrow and wide; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate     events      lost  bpf_run_time_ns    bpf_run_cnt inkernel_cores  stats notes
+narrow E1     5000     298977         0       1008666682         597844       0.0336      1 none
+wide   E1     5000    1143307         0       3088998301        7644471       0.1029      1 none
+narrow E4    40000    2390285         0       6067026234        4780441       0.2021      1 none
+wide   E4    40000    8828585         0      19937780359       51329075       0.6642      1 none
+# events/lost: records delivered/dropped; bpf_run_time_ns, bpf_run_cnt: summed over the tracer's BPF programs, window open to close
+# inkernel_cores: bpf_run_time_ns / (wl_measure wall time in ns); stats: bpf_stats_enabled read back at window open
+# in-kernel probe time only; not an unbiased overhead estimate (see nginx-wrk2/ebpfstats/docs/README.md)
+20:54:07 [ebpfstats-check|host revert] host reverted
+20:54:09 [ebpfstats-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+20:54:09 [ebpfstats-check|restore services] done — summary in /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/ebpfstats-check_nginx_20261204-205103.txt

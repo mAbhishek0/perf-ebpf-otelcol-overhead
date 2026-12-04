@@ -1,0 +1,42 @@
+20:49:50 [bpf-bg|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+20:49:50 [bpf-bg|quiesce] bpf_stats_enabled=1; idle host for 60s (nothing of ours is running)
+# bpf background check 20261204-204944  kernel 7.0.0-44-generic  idle window 60s  (counters since stats were enabled)
+programs 35  run_cnt_total 26987  run_time_ns_total 13727837
+id     type                   name                        run_time_ns      run_cnt
+75     lsm                    gh_inode_permission             7311008        19559
+78     tracepoint             gh_getdents_exit                2380655          391
+76     lsm                    gh_inode_getattr                1860054         3608
+74     lsm                    gh_file_open                     673245         1455
+41     lsm                    restrict_filesystems             630928         1433
+77     tracepoint             gh_getdents_enter                474655          391
+79     raw_tracepoint         gh_exec                          293699           24
+81     raw_tracepoint         gh_exit                           80521           83
+80     raw_tracepoint         gh_fork                           23072           43
+45     cgroup_device          sd_devices                            0            0
+46     cgroup_skb             sd_fw_egress                          0            0
+47     cgroup_skb             sd_fw_ingress                         0            0
+48     cgroup_device          sd_devices                            0            0
+49     cgroup_skb             sd_fw_egress                          0            0
+50     cgroup_skb             sd_fw_ingress                         0            0
+51     cgroup_device          sd_devices                            0            0
+52     cgroup_skb             sd_fw_egress                          0            0
+53     cgroup_skb             sd_fw_ingress                         0            0
+54     cgroup_device          sd_devices                            0            0
+55     cgroup_skb             sd_fw_egress                          0            0
+56     cgroup_skb             sd_fw_ingress                         0            0
+58     cgroup_sock_addr       sd_bind4                              0            0
+59     cgroup_sock_addr       sd_bind6                              0            0
+60     cgroup_device          sd_devices                            0            0
+61     cgroup_device          sd_devices                            0            0
+62     cgroup_device          sd_devices                            0            0
+63     cgroup_device          sd_devices                            0            0
+64     cgroup_skb             sd_fw_egress                          0            0
+65     cgroup_skb             sd_fw_ingress                         0            0
+86     cgroup_device          s_cups_cups_bro                       0            0
+87     cgroup_device          s_cups_cupsd                          0            0
+92     cgroup_skb             sd_fw_egress                          0            0
+93     cgroup_skb             sd_fw_ingress                         0            0
+158    cgroup_skb             sd_fw_egress                          0            0
+159    cgroup_skb             sd_fw_ingress                         0            0
+20:50:50 [bpf-bg|quiesce] done — /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/bpf-bg_20261204-204944.txt (sysctl restored to 0)
+20:50:52 [bpf-bg|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 

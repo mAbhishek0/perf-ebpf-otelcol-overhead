@@ -1,0 +1,10 @@
+# ebpfstats check fio 20261204-205420  kernel 7.0.0-44-generic
+# narrow and wide; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate     events      lost  bpf_run_time_ns    bpf_run_cnt inkernel_cores  stats notes
+narrow E1     4500     270208         0        468818236         270197       0.0155      1 none
+wide   E1     4500     416510         0       1088341574        2407881       0.0358      1 none
+narrow E4    36000    2159423         0       3338486239        2159414       0.1097      1 none
+wide   E4    36000    2234172         0       5390566819       11799682       0.1771      1 none
+# events/lost: records delivered/dropped; bpf_run_time_ns, bpf_run_cnt: summed over the tracer's BPF programs, window open to close
+# inkernel_cores: bpf_run_time_ns / (wl_measure wall time in ns); stats: bpf_stats_enabled read back at window open
+# in-kernel probe time only; not an unbiased overhead estimate (see nginx-wrk2/ebpfstats/docs/README.md)

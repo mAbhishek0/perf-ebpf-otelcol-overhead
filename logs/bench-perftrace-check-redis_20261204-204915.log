@@ -1,0 +1,23 @@
+20:49:31 [perftrace-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+20:49:31 [perftrace-check|preflight] preflight
+20:49:31 [perftrace-check|preflight]   [ok]   on AC power
+20:49:31 [perftrace-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+20:49:31 [perftrace-check|preflight]   [ok]   TLP not active
+20:49:31 [perftrace-check|preflight]   [ok]   unattended-upgrades not active
+20:49:31 [perftrace-check|preflight]   [ok]   no noisy processes
+20:49:31 [perftrace-check|preflight]   [ok]   no graphical session
+20:49:31 [perftrace-check|preflight]   [ok]   package 38 °C
+20:49:31 [perftrace-check|preflight]   [ok]   48133 MB free
+20:49:31 [perftrace-check|preflight]   [ok]   BPF JIT on
+20:49:31 [perftrace-check|preflight]   [ok]   docker reachable
+20:49:31 [perftrace-check|preflight]   [ok]   memtier: memtier_benchmark v=2.5.2 sha=f3ff1793:0 bits=64 libevent=2.1.12-stable openssl=OpenSSL 3.5.5 27 Jan 2026 prometheus=yes
+20:49:31 [perftrace-check|preflight]   [FAIL] redis:7.4 id 'sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738' != pinned sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+20:49:31 [perftrace-check|preflight]   [ok]   port 6379 free
+20:49:31 [perftrace-check|preflight]   [ok]   redis-cli present
+20:49:31 [perftrace-check|preflight]   [ok]   /usr/bin/python3 for memtier_parse.py
+20:49:31 [perftrace-check|preflight]   [ok]   no leftover bench-redis
+20:49:31 [perftrace-check|preflight]   [ok]   memtier 1 threads x 50 clients
+20:49:31 [perftrace-check|preflight]   [ok]   every ladder / pilot / capacity rate is a multiple of 2500 req/s (R6)
+20:49:31 [perftrace-check|preflight]   [ok]   perf version 7.0.14
+20:49:31 [perftrace-check|preflight] FAIL: preflight: 1 check(s) failed
+20:49:33 [perftrace-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 

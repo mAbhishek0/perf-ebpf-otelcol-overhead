@@ -1,0 +1,58 @@
+20:54:25 [ebpfstats-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+20:54:25 [ebpfstats-check|preflight] preflight
+20:54:25 [ebpfstats-check|preflight]   [ok]   on AC power
+20:54:25 [ebpfstats-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+20:54:25 [ebpfstats-check|preflight]   [ok]   TLP not active
+20:54:25 [ebpfstats-check|preflight]   [ok]   unattended-upgrades not active
+20:54:25 [ebpfstats-check|preflight]   [ok]   no noisy processes
+20:54:25 [ebpfstats-check|preflight]   [ok]   no graphical session
+20:54:25 [ebpfstats-check|preflight]   [ok]   package 39 °C
+20:54:25 [ebpfstats-check|preflight]   [ok]   48133 MB free
+20:54:25 [ebpfstats-check|preflight]   [ok]   BPF JIT on
+20:54:25 [ebpfstats-check|preflight]   [ok]   docker reachable
+20:54:25 [ebpfstats-check|preflight]   [ok]   fio-3.41
+20:54:25 [ebpfstats-check|preflight]   [ok]   fio engine libaio
+20:54:25 [ebpfstats-check|preflight]   [ok]   data file /var/tmp/bench-fio/fio.dat (17179869184 bytes, prepared 2026-11-09T21:41:06+05:30)
+20:54:25 [ebpfstats-check|preflight]   [ok]   fio target on nvme0n1
+20:54:25 [ebpfstats-check|preflight]   [ok]   nvme0n1 non-rotational
+20:54:25 [ebpfstats-check|preflight]   [ok]   nvme0n1 temperature 27.9 °C (/sys/block/nvme0n1/device/hwmon3/temp1_input)
+20:54:25 [ebpfstats-check|preflight]   [ok]   nvme0n1 scheduler none
+20:54:25 [ebpfstats-check|preflight]   [ok]   no fio running
+20:54:25 [ebpfstats-check|preflight]   [ok]   /usr/bin/python3 for fio_parse.py
+20:54:25 [ebpfstats-check|preflight]   [ok]   fio 4 jobs x iodepth 32
+20:54:25 [ebpfstats-check|preflight]   [ok]   every ladder / pilot / capacity rate divides by 4 jobs
+20:54:25 [ebpfstats-check|preflight]   [ok]   BCC python bindings (0.35.0)
+20:54:25 [ebpfstats-check|preflight]   [ok]   tracepoint block:block_rq_issue
+20:54:25 [ebpfstats-check|preflight]   [ok]   tracepoint block:block_rq_complete
+20:54:25 [ebpfstats-check|preflight]   [ok]   tracepoint raw_syscalls
+20:54:25 [ebpfstats-check|preflight]   [ok]   bpf_jit_enable=1
+20:54:25 [ebpfstats-check|preflight]   [ok]   bpf_jit_harden=0
+20:54:25 [ebpfstats-check|preflight]   [ok]   tracer sources present (fio_probes.c)
+20:54:25 [ebpfstats-check|preflight] preflight passed
+20:54:26 [ebpfstats-check|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+20:54:26 [ebpfstats-check|host setup] clock floor requested at 2900000 kHz
+20:54:26 [ebpfstats-check|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+20:54:27 [ebpfstats-check|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+20:54:31 [ebpfstats-check|host setup] clock under load: 2894559 kHz (ok)
+20:54:31 [ebpfstats-check|host setup] host configured
+20:54:31 [ebpfstats-check|host setup] === ebpfstats narrow E1 (4500) ===
+20:55:14 [ebpfstats-check|narrow E1 detach] narrow E1: events 270208, lost 0, bpf run_time_ns 468818236
+20:55:14 [ebpfstats-check|narrow E1 detach] === ebpfstats wide E1 (4500) ===
+20:55:58 [ebpfstats-check|wide E1 detach] wide E1: events 416510, lost 0, bpf run_time_ns 1088341574
+20:55:58 [ebpfstats-check|wide E1 detach] === ebpfstats narrow E4 (36000) ===
+20:56:41 [ebpfstats-check|narrow E4 detach] narrow E4: events 2159423, lost 0, bpf run_time_ns 3338486239
+20:56:41 [ebpfstats-check|narrow E4 detach] === ebpfstats wide E4 (36000) ===
+20:57:25 [ebpfstats-check|wide E4 detach] wide E4: events 2234172, lost 0, bpf run_time_ns 5390566819
+# ebpfstats check fio 20261204-205420  kernel 7.0.0-44-generic
+# narrow and wide; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate     events      lost  bpf_run_time_ns    bpf_run_cnt inkernel_cores  stats notes
+narrow E1     4500     270208         0        468818236         270197       0.0155      1 none
+wide   E1     4500     416510         0       1088341574        2407881       0.0358      1 none
+narrow E4    36000    2159423         0       3338486239        2159414       0.1097      1 none
+wide   E4    36000    2234172         0       5390566819       11799682       0.1771      1 none
+# events/lost: records delivered/dropped; bpf_run_time_ns, bpf_run_cnt: summed over the tracer's BPF programs, window open to close
+# inkernel_cores: bpf_run_time_ns / (wl_measure wall time in ns); stats: bpf_stats_enabled read back at window open
+# in-kernel probe time only; not an unbiased overhead estimate (see nginx-wrk2/ebpfstats/docs/README.md)
+20:57:26 [ebpfstats-check|host revert] host reverted
+20:57:28 [ebpfstats-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+20:57:28 [ebpfstats-check|restore services] done — summary in /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/ebpfstats-check_fio_20261204-205420.txt

@@ -1,0 +1,45 @@
+20:47:38 [perftrace-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+20:47:38 [perftrace-check|preflight] preflight
+20:47:38 [perftrace-check|preflight]   [ok]   on AC power
+20:47:38 [perftrace-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+20:47:38 [perftrace-check|preflight]   [ok]   TLP not active
+20:47:38 [perftrace-check|preflight]   [ok]   unattended-upgrades not active
+20:47:38 [perftrace-check|preflight]   [ok]   no noisy processes
+20:47:38 [perftrace-check|preflight]   [ok]   no graphical session
+20:47:38 [perftrace-check|preflight]   [ok]   package 39 °C
+20:47:38 [perftrace-check|preflight]   [ok]   48134 MB free
+20:47:38 [perftrace-check|preflight]   [ok]   BPF JIT on
+20:47:38 [perftrace-check|preflight]   [ok]   docker reachable
+20:47:38 [perftrace-check|preflight]   [ok]   fio-3.41
+20:47:38 [perftrace-check|preflight]   [ok]   fio engine libaio
+20:47:38 [perftrace-check|preflight]   [ok]   data file /var/tmp/bench-fio/fio.dat (17179869184 bytes, prepared 2026-11-09T21:41:06+05:30)
+20:47:38 [perftrace-check|preflight]   [ok]   fio target on nvme0n1
+20:47:38 [perftrace-check|preflight]   [ok]   nvme0n1 non-rotational
+20:47:38 [perftrace-check|preflight]   [ok]   nvme0n1 temperature 28.9 °C (/sys/block/nvme0n1/device/hwmon3/temp1_input)
+20:47:38 [perftrace-check|preflight]   [ok]   nvme0n1 scheduler none
+20:47:38 [perftrace-check|preflight]   [ok]   no fio running
+20:47:38 [perftrace-check|preflight]   [ok]   /usr/bin/python3 for fio_parse.py
+20:47:38 [perftrace-check|preflight]   [ok]   fio 4 jobs x iodepth 32
+20:47:38 [perftrace-check|preflight]   [ok]   every ladder / pilot / capacity rate divides by 4 jobs
+20:47:38 [perftrace-check|preflight]   [ok]   perf version 7.0.14
+20:47:38 [perftrace-check|preflight] preflight passed
+20:47:39 [perftrace-check|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+20:47:39 [perftrace-check|host setup] clock floor requested at 2900000 kHz
+20:47:39 [perftrace-check|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+20:47:40 [perftrace-check|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+20:47:44 [perftrace-check|host setup] clock under load: 2894597 kHz (ok)
+20:47:44 [perftrace-check|host setup] host configured
+20:47:44 [perftrace-check|host setup] === perftrace wide E1 (4500) ===
+20:48:27 [perftrace-check|wide E1 detach] wide E1: events 847025, lost 0, calls 423566
+20:48:27 [perftrace-check|wide E1 detach] === perftrace wide E4 (36000) ===
+20:49:11 [perftrace-check|wide E4 detach] wide E4: events 4468520, lost 0, calls 2234716
+# perftrace check fio 20261204-204733  kernel 7.0.0-44-generic  perf version 7.0.14
+# wide scope only; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate     events      lost  drop_rate  perftrace_calls  detach_s notes
+wide   E1     4500     847025         0   0.000000           423566         0 none
+wide   E4    36000    4468520         0   0.000000          2234716         1 none
+# events: sum of perf trace's per-thread event counts; lost: its LOST n events
+# perftrace_calls: total of the calls column of the --summary tables; detach_s: SIGINT to exit
+20:49:12 [perftrace-check|host revert] host reverted
+20:49:14 [perftrace-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+20:49:14 [perftrace-check|restore services] done — summary in /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/perftrace-check_fio_20261204-204733.txt

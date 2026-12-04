@@ -1,0 +1,25 @@
+21:01:52 [bpftrace-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+21:01:52 [bpftrace-check|preflight] preflight
+21:01:52 [bpftrace-check|preflight]   [ok]   on AC power
+21:01:52 [bpftrace-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+21:01:52 [bpftrace-check|preflight]   [ok]   TLP not active
+21:01:52 [bpftrace-check|preflight]   [ok]   unattended-upgrades not active
+21:01:52 [bpftrace-check|preflight]   [ok]   no noisy processes
+21:01:52 [bpftrace-check|preflight]   [ok]   no graphical session
+21:01:52 [bpftrace-check|preflight]   [ok]   package 38 °C
+21:01:52 [bpftrace-check|preflight]   [ok]   48131 MB free
+21:01:52 [bpftrace-check|preflight]   [ok]   BPF JIT on
+21:01:52 [bpftrace-check|preflight]   [ok]   docker reachable
+21:01:52 [bpftrace-check|preflight]   [ok]   memtier: memtier_benchmark v=2.5.2 sha=f3ff1793:0 bits=64 libevent=2.1.12-stable openssl=OpenSSL 3.5.5 27 Jan 2026 prometheus=yes
+21:01:52 [bpftrace-check|preflight]   [FAIL] redis:7.4 id 'sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738' != pinned sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+21:01:52 [bpftrace-check|preflight]   [ok]   port 6379 free
+21:01:52 [bpftrace-check|preflight]   [ok]   redis-cli present
+21:01:52 [bpftrace-check|preflight]   [ok]   /usr/bin/python3 for memtier_parse.py
+21:01:52 [bpftrace-check|preflight]   [ok]   no leftover bench-redis
+21:01:52 [bpftrace-check|preflight]   [ok]   memtier 1 threads x 50 clients
+21:01:52 [bpftrace-check|preflight]   [ok]   every ladder / pilot / capacity rate is a multiple of 2500 req/s (R6)
+21:01:53 [bpftrace-check|preflight]   [ok]   bpftrace: bpftrace v0.25.0, program accessor args.id (dry-run compile)
+21:01:53 [bpftrace-check|preflight]   [ok]   tracepoint raw_syscalls
+21:01:53 [bpftrace-check|preflight]   [ok]   script template present
+21:01:53 [bpftrace-check|preflight] FAIL: preflight: 1 check(s) failed
+21:01:54 [bpftrace-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 

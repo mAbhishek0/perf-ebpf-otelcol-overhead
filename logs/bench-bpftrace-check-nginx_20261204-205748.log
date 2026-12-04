@@ -1,0 +1,43 @@
+20:58:04 [bpftrace-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+20:58:04 [bpftrace-check|preflight] preflight
+20:58:04 [bpftrace-check|preflight]   [ok]   on AC power
+20:58:04 [bpftrace-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+20:58:04 [bpftrace-check|preflight]   [ok]   TLP not active
+20:58:04 [bpftrace-check|preflight]   [ok]   unattended-upgrades not active
+20:58:04 [bpftrace-check|preflight]   [ok]   no noisy processes
+20:58:04 [bpftrace-check|preflight]   [ok]   no graphical session
+20:58:04 [bpftrace-check|preflight]   [ok]   package 38 °C
+20:58:04 [bpftrace-check|preflight]   [ok]   48132 MB free
+20:58:04 [bpftrace-check|preflight]   [ok]   BPF JIT on
+20:58:04 [bpftrace-check|preflight]   [ok]   docker reachable
+20:58:04 [bpftrace-check|preflight]   [ok]   wrk2 with -R
+20:58:04 [bpftrace-check|preflight]   [ok]   nginx:1.24 id matches
+20:58:04 [bpftrace-check|preflight]   [ok]   port 8080 free
+20:58:05 [bpftrace-check|preflight]   [ok]   bpftrace: bpftrace v0.25.0, program accessor args.id (dry-run compile)
+20:58:05 [bpftrace-check|preflight]   [ok]   tracepoint raw_syscalls
+20:58:05 [bpftrace-check|preflight]   [ok]   script template present
+20:58:05 [bpftrace-check|preflight] preflight passed
+20:58:05 [bpftrace-check|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+20:58:06 [bpftrace-check|host setup] clock floor requested at 2900000 kHz
+20:58:06 [bpftrace-check|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+20:58:06 [bpftrace-check|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+20:58:10 [bpftrace-check|host setup] clock under load: 2894578 kHz (ok)
+20:58:10 [bpftrace-check|host setup] host configured
+20:58:10 [bpftrace-check|host setup] === bpftrace wide E1 (5000) ===
+20:58:21 [bpftrace-check|wide E1 attach] attach took 0.50 s
+20:58:52 [bpftrace-check|wide E1 detach] wide E1: events 1141463, lost 0, output 28332912 bytes
+20:58:52 [bpftrace-check|wide E1 detach] === bpftrace wide E4 (40000) ===
+20:59:03 [bpftrace-check|wide E4 attach] attach took 0.51 s
+20:59:37 [bpftrace-check|wide E4 detach] wide E4: events 6541304, lost 2278587, output 162085789 bytes
+# bpftrace check nginx 20261204-205759  kernel 7.0.0-44-generic  bpftrace v0.25.0
+# wide scope only; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate       events      lost  drop_rate lost_stderr  lost_gap  attach_s  detach_s    out_bytes notes
+wide   E1     5000      1141463         0   0.000000           0         0      0.50      0.44     28332912 none
+wide   E4    40000      6541304   2278587   0.258346     2250331   2278587      0.51      0.44    162085789 bpftrace_lost=2278587;
+# events: event lines written; lost = the larger of lost_stderr and lost_gap (the gap contains the stderr losses)
+# lost_stderr: 'Lost N events' on bpftrace's stderr; lost_gap: max(0, @n - lines)
+# attach_s: launch to ready marker (compare with the warm-up and fio's 2.0 s gate)
+# detach_s: SIGTERM to group gone; out_bytes: output file size before it is deleted
+20:59:38 [bpftrace-check|host revert] host reverted
+20:59:40 [bpftrace-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+20:59:40 [bpftrace-check|restore services] done — summary in /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/bpftrace-check_nginx_20261204-205759.txt
