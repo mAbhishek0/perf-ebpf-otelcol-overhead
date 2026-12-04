@@ -769,6 +769,21 @@ env RB=512" "$(cat "$BT_LOG")"
   ( BT_NOREADY=1 EBPF_ATTACH_TIMEOUT_S=1 mech_attach wide "$nr" ) 2>&1 | grep -q "did not attach" && ok || bad "no-ready message"
   [[ -f $nr/pids.tracer ]] && kill -KILL -- "-$(head -1 "$nr/pids.tracer")" 2>/dev/null
 
+  t_eq "ready by marker in attach" marker "$(kv_get "$wb/mech.meta" BPFTRACE_READY_BY)"
+  # readiness branches, direct: bpf fds (>= 2), first event, marker
+  rd="$BT/b/rd"; mkdir -p "$rd"; sleep 30 & rsp=$!; echo "$rsp" > "$rd/pids.tracer"
+  t_die "not ready: nothing yet" _bpftrace_ready "$rd"
+  fp="$BT/proc/$rsp/fd"; mkdir -p "$fp"; ln -s anon_inode:bpf-prog "$fp/5"; ln -s /dev/null "$fp/6"
+  BPFTRACE_PROC_ROOT="$BT/proc" t_die "not ready: only one bpf-prog fd" _bpftrace_ready "$rd"
+  ln -s anon_inode:bpf-prog "$fp/7"
+  ( BPFTRACE_PROC_ROOT="$BT/proc" _bpftrace_ready "$rd" && [[ $BPFTRACE_READY_BY == bpf-fds ]] ) && ok || bad "bpf-fds readiness"
+  kill "$rsp" 2>/dev/null; wait "$rsp" 2>/dev/null
+  BPFTRACE_PROC_ROOT="$BT/proc" t_die "not ready: fds of a dead process" _bpftrace_ready "$rd"
+  echo "1 2 3 4" > "$rd/bpftrace_out.txt"
+  ( _bpftrace_ready "$rd" && [[ $BPFTRACE_READY_BY == event ]] ) && ok || bad "event readiness"
+  echo BPFTRACE_READY > "$rd/bpftrace_out.txt"
+  ( _bpftrace_ready "$rd" && [[ $BPFTRACE_READY_BY == marker ]] ) && ok || bad "marker readiness"
+
   # detach, normal: SIGTERM, bpftrace dumps its maps and exits, group gone before return
   db="$BT/b/d"; mkdir -p "$db"; : > "$db/mech.meta"; BPFTRACE_ARGS_ID=""
   BT_DUMP="@n: 42" mech_attach wide "$db"; dp=$(head -1 "$db/pids.tracer")
@@ -785,7 +800,7 @@ env RB=512" "$(cat "$BT_LOG")"
   kill -0 -- "-$kp" 2>/dev/null && bad "group alive after KILL path" || ok
   kv_has "$kb/mech.meta" DETACH_KILLED && ok || bad "KILL path not recorded"
 
-  # stats: 5 event lines, @n 8, stderr Lost 2 + Lost 1 -> events 5, gap 3, stderr 3, lost 6; file deleted after the count
+  # stats: 5 event lines, @n 8, stderr Lost 2 + Lost 1 -> events 5, gap 3, stderr 3, lost 3 (the larger); file deleted after the count
   sb="$BT/b/s"; mkdir -p "$sb"; : > "$sb/mech.meta"
   { echo BPFTRACE_READY
     for i in 1 2 3 4 5; do echo "$((1000+i)) 77 $((i%4*2)) $i"; done
@@ -794,12 +809,12 @@ env RB=512" "$(cat "$BT_LOG")"
   sz=$(stat -c %s "$sb/bpftrace_out.txt")
   mech_stats "$sb"; m="$sb/mech.stats"
   t_eq "events = event lines" 5 "$(kv_get "$m" MECH_EVENTS)"
-  t_eq "lost = stderr + gap" 6 "$(kv_get "$m" MECH_LOST)"
+  t_eq "lost = larger of stderr and gap" 3 "$(kv_get "$m" MECH_LOST)"
   t_eq "lost stderr kept apart" 3 "$(kv_get "$sb/mech.meta" BPFTRACE_LOST_STDERR)"
   t_eq "lost gap kept apart" 3 "$(kv_get "$sb/mech.meta" BPFTRACE_LOST_GAP)"
   t_eq "@n recorded" 8 "$(kv_get "$sb/mech.meta" BPFTRACE_N)"
   t_eq "output size recorded" "$sz" "$(kv_get "$sb/mech.meta" BPFTRACE_OUT_BYTES)"
-  t_eq "drop rate" 0.545455 "$(kv_get "$m" MECH_DROP_RATE)"
+  t_eq "drop rate" 0.375000 "$(kv_get "$m" MECH_DROP_RATE)"
   t_eq "exit ok" ok "$(kv_get "$m" MECH_EXIT)"
   t_eq "output file deleted after counting" no "$([[ -e $sb/bpftrace_out.txt ]] && echo yes || echo no)"
   t_eq "sample kept" 5 "$(wc -l < "$sb/bpftrace_out.sample.txt" | tr -d ' ')"

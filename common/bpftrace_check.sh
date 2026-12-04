@@ -116,7 +116,7 @@ for lvl in "$lo" "$hi"; do
 done
 
 {
-  echo "# events: event lines written; lost = lost_stderr + lost_gap (they can overlap)"
+  echo "# events: event lines written; lost = the larger of lost_stderr and lost_gap (the gap contains the stderr losses)"
   echo "# lost_stderr: 'Lost N events' on bpftrace's stderr; lost_gap: max(0, @n - lines)"
   echo "# attach_s: launch to ready marker (compare with the warm-up and fio's 2.0 s gate)"
   echo "# detach_s: SIGTERM to group gone; out_bytes: output file size before it is deleted"

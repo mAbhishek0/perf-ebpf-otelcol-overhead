@@ -16,8 +16,8 @@
 # Attach: BPFTRACE_PERF_RB_PAGES=<EBPF_PERF_BUFFER_PAGES> setsid taskset -c
 #   TRACER_CPUS bpftrace -q -o <bundle>/bpftrace_out.txt <bundle>/bpftrace_wide.bt
 #   The script is the template common/mech/bpftrace_wide.bt with the CPU list
-#   and the args accessor filled in. Ready = the BEGIN marker line in the
-#   output file. ATTACH_S (seconds from launch to ready) goes to mech.meta so
+#   and the args accessor filled in. Ready = see
+#   _bpftrace_ready (marker, bpf fds or first event). ATTACH_S (seconds from launch to ready) goes to mech.meta so
 #   it can be compared with the warm-up and fio's 2.0 s gate.
 # Detach: SIGTERM to the process group (bpftrace prints its maps and exits),
 #   KILL after EBPF_DETACH_TIMEOUT_S; the group must be gone before stats are
@@ -105,11 +105,30 @@ mech_attach() {
   kill -0 "$p" 2>/dev/null || die "bpftrace exited before attaching (see $b/bpftrace.err)"
   _bpftrace_ready "$b" || die "bpftrace did not attach within ${EBPF_ATTACH_TIMEOUT_S}s (see $b/bpftrace.err)"
   kv_put "$b/mech.meta" ATTACH_S "$(awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{ printf "%.2f", b - a }')"
+  kv_put "$b/mech.meta" BPFTRACE_READY_BY "$BPFTRACE_READY_BY"
   kv_put "$b/mech.meta" BPFTRACE_SCOPE "$scope"
   kv_put "$b/mech.meta" BPFTRACE_VERSION "$BPFTRACE_VERSION"
   kv_put "$b/mech.meta" BPFTRACE_ARGS_ID "$BPFTRACE_ARGS_ID"
 }
-_bpftrace_ready() { grep -q '^BPFTRACE_READY$' "$1/bpftrace_out.txt" 2>/dev/null; }
+# Ready when (a) the BEGIN marker is in the output file, or (b) the first event
+# line is in it, or (c) the process is alive and holds >= 2 anon_inode:bpf-prog
+# fds (sys_enter and sys_exit are loaded; the marker may still sit in an output
+# buffer). The signal that fired is stored by mech_attach as BPFTRACE_READY_BY.
+# BPFTRACE_PROC_ROOT exists for the tests.
+_bpftrace_ready() {
+  local b=$1 p n f
+  if grep -q '^BPFTRACE_READY$' "$b/bpftrace_out.txt" 2>/dev/null; then BPFTRACE_READY_BY=marker; return 0; fi
+  if grep -qE "$BPFTRACE_EVENT_RE" "$b/bpftrace_out.txt" 2>/dev/null; then BPFTRACE_READY_BY=event; return 0; fi
+  p=$(head -1 "$b/pids.tracer" 2>/dev/null)
+  if [[ -n $p ]] && kill -0 "$p" 2>/dev/null; then
+    n=0
+    for f in "${BPFTRACE_PROC_ROOT:-/proc}/$p/fd/"*; do
+      [[ $(readlink "$f" 2>/dev/null) == anon_inode:bpf-prog ]] && n=$((n + 1))
+    done
+    if (( n >= 2 )); then BPFTRACE_READY_BY=bpf-fds; return 0; fi
+  fi
+  return 1
+}
 _bpftrace_ready_or_dead() {
   _bpftrace_ready "$1" || ! kill -0 "$(head -1 "$1/pids.tracer")" 2>/dev/null
 }
@@ -134,6 +153,7 @@ mech_detach() {
     fi
     sleep 0.2
   done
+  wait "$p" 2>/dev/null || true   # reap, so a zombie never looks alive
   _bpftrace_alive "$p" && die "bpftrace group $p survived SIGKILL; refusing to count its output"
   kv_put "$b/mech.meta" DETACH_S "$(awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{ printf "%.2f", b - a }')"
   rm -f "$b/pids.tracer"
@@ -144,9 +164,10 @@ mech_detach() {
 #   BPFTRACE_LOST_STDERR = sum of "Lost N events" in bpftrace's stderr
 #   BPFTRACE_LOST_GAP    = max(0, @n - lines), @n = the in-kernel enter count
 #                          printed at exit
-#   MECH_LOST      = BPFTRACE_LOST_STDERR + BPFTRACE_LOST_GAP (as specified in
-#                    the revision plan; the two can overlap, so they are kept
-#                    apart in mech.meta and MECH_LOST is an upper bound)
+#   MECH_LOST      = max(BPFTRACE_LOST_STDERR, BPFTRACE_LOST_GAP), like the
+#                    eBPF plugin's max rule: the gap already contains the
+#                    stderr losses (and events in flight at SIGTERM), so a sum
+#                    would count them twice. Both parts stay in mech.meta.
 #   MECH_DROP_RATE = MECH_LOST / (MECH_EVENTS + MECH_LOST)
 # The output file is deleted here, after the count (see the header).
 mech_stats() {
@@ -165,7 +186,7 @@ mech_stats() {
              END { print s + 0 }' "$b/bpftrace.err" 2>/dev/null || echo 0)
   lse=${lse:-0}
   gap=$(( n > ev ? n - ev : 0 ))
-  lost=$(( lse + gap ))
+  lost=$(( lse > gap ? lse : gap ))
   (( lost > 0 )) && notes+="bpftrace_lost=$lost;"
   kv_has "$b/mech.meta" DETACH_KILLED && notes+="detach_killed;"
   kv_put "$b/mech.meta" BPFTRACE_LOST_STDERR "$lse"

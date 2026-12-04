@@ -17,8 +17,8 @@ Wide only. There is no narrow scope, and the mechanism stops with an error if as
 ## How it works
 
 - The program is the template `common/mech/bpftrace_wide.bt`. At attach time the CPU list and the `args` form are filled in and the result is saved in the run bundle as `bpftrace_wide.bt`.
-- Attach command: `BPFTRACE_PERF_RB_PAGES=512 setsid taskset -c 8,10 bpftrace -q -o <bundle>/bpftrace_out.txt <bundle>/bpftrace_wide.bt`. The 512 pages are the same value as the BCC buffer.
-- Ready signal: a `BEGIN` line in the output file. `ATTACH_S` (seconds from launch to ready) is stored in `mech.meta`.
+- Attach command: `BPFTRACE_PERF_RB_PAGES=512 setsid taskset -c 8,10 bpftrace -q -o <bundle>/bpftrace_out.txt <bundle>/bpftrace_wide.bt`. The 512 pages are the same value as the BCC buffer, but `BPFTRACE_PERF_RB_PAGES` may have no effect if bpftrace 0.25 uses the BPF ring buffer for output. The effective buffer is to be confirmed from the first check run.
+- Ready signal: the `BEGIN` line in the output file, or the first event line, or the process holding at least two `anon_inode:bpf-prog` file descriptors (the marker may sit in an output buffer). The signal that fired is stored as `BPFTRACE_READY_BY`. `ATTACH_S` (seconds from launch to ready) is stored in `mech.meta`.
 - Detach: SIGTERM to the whole process group. bpftrace prints its maps and exits. If it is still running after `EBPF_DETACH_TIMEOUT_S` (60 s) it is killed and `DETACH_KILLED` is recorded. The harness waits until the process group is gone before it reads the output. `DETACH_S` is the time this took.
 
 ## What is stored
@@ -26,7 +26,7 @@ Wide only. There is no narrow scope, and the mechanism stops with an error if as
 - `MECH_EVENTS`: the number of event lines in the output file.
 - `BPFTRACE_LOST_STDERR`: the sum of the `Lost N events` messages on bpftrace's stderr.
 - `BPFTRACE_LOST_GAP`: `@n` (the in-kernel count of enters, printed at exit) minus the number of lines, never below 0.
-- `MECH_LOST` is the sum of the two. They can overlap (events lost in the ring buffer are also missing from the lines), so `MECH_LOST` is an upper bound; the two parts are kept apart and exported as the CSV columns `bpftrace_lost_stderr` and `bpftrace_lost_gap`.
+- `MECH_LOST` is the larger of the two (the same max rule as the BCC plugin): the gap already contains the events counted on stderr, and also events still in flight when bpftrace is stopped, so it is an upper bound, the larger of two signals. The two parts are kept apart and exported as the CSV columns `bpftrace_lost_stderr` and `bpftrace_lost_gap`.
 - `BPFTRACE_OUT_BYTES`: the size of the output file.
 
 ## The output file is deleted
