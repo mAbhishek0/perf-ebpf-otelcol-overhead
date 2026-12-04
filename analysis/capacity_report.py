@@ -78,6 +78,32 @@ own CPU), and the untraced ceiling is the disk's (pilot 2026-11-09: about
 12,14, and the untraced ceiling is redis's single command thread (pilot
 2026-11-11: about 53900 req/s).
 
+December fine grid (added 2026-12-04, pre-registration section 4; `--capacity-tag TAG`
+reads <dir>/<mech>/capacity-TAG/ and writes <workload>_L_capacity_TAG.md; without a
+tag everything above is unchanged and the November reports are byte-identical):
+  Runs per rate  6 traced B runs plus untraced A1 and A2, one try, one block.
+  k/6            per rate and per arm, the number of runs that are individually
+                 clean (no errors, throughput >= 99 % of the rate, p99 below the
+                 limit). A rate is clean only if the bracket is ok and k = all 6
+                 traced runs (the rule above, unchanged). Untraced k is reported
+                 beside it (2 runs).
+  Sensitivity    a labelled extra column and capacity under the looser rule
+                 "at least 5 of 6 traced runs clean" (bracket still ok).
+  Failure onset  the lowest rate with at least one failed traced run (k < 6);
+                 a drift bracket is listed separately.
+  Wilson         6 of 6 clean has a Wilson 95 % lower bound of 0.61 on the true
+                 clean rate; computed in wilson_lower and stated in the header.
+  Saturation cell  (redis only; SATURATION_MIN_RATE) a rate at or above the rate
+                 at which redis's single command thread is saturated. There the
+                 "clean" rule is not applied. Untraced capacity = median achieved
+                 throughput of the A runs, traced capacity = median achieved
+                 throughput of the B runs, loss = (untraced - traced) / untraced
+                 as a value. Saturation rows stay out of the clean grid.
+  nginx          untraced capacity stays "at least 50000 req/s, limited by the
+                 load generator" (UNTRACED_FLOOR); its loss stays the lower bound
+                 (50000 - first failing traced rate) / 50000.
+  Loss lower bound with a saturation cell uses the measured untraced capacity as U.
+
 Not applied: pilot.sh's Gate 1 (60 s vs 120 s window). The A1/A2 drift check
 is this test's stability criterion.
 """
@@ -102,11 +128,38 @@ UNIT = "req/s"
 OUT = os.path.join(ROOT, "analysis", "results", "nginx_L_capacity.md")
 P99_FACTOR = 10.0
 THROUGHPUT_FLOOR = 0.99
+# December fine grid constants (fixed in the pre-registration, not inferred from data).
+# redis serves at most about 53900 req/s untraced (pilot 2026-11-11): its single command
+# thread is saturated there. A tested rate at or above this value is a saturation cell.
+SATURATION_MIN_RATE = {"redis": 55000}
+# nginx's untraced capacity is not found by the grid: wrk2 plateaus near 50000 req/s
+# (pilot-2, 2026-11-08), so it stays "at least 50000, limited by the load generator".
+UNTRACED_FLOOR = {"nginx": 50000}
+LOOSE_MIN_CLEAN = 5  # sensitivity rule: at least 5 of 6 traced runs clean
+WILSON_Z = 1.959963984540054  # two-sided 95 %
 
 
-def csv_path(mech):
+def capacity_dirname(tag=None):
+    return f"capacity-{tag}" if tag else "capacity"
+
+
+def csv_path(mech, tag=None):
     d, stem, _ = WORKLOADS[WL]
-    return os.path.join(ROOT, d, mech, "capacity", f"{stem}_{mech}.csv")
+    return os.path.join(ROOT, d, mech, capacity_dirname(tag), f"{stem}_{mech}.csv")
+
+
+def out_path(workload, tag=None):
+    return os.path.join(ROOT, "analysis", "results", f"{workload}_L_capacity{'_' + tag if tag else ''}.md")
+
+
+def wilson_lower(k, n):
+    """Lower end of the Wilson 95 % interval for a proportion k/n."""
+    if n == 0:
+        return 0.0
+    p, z2 = k / n, WILSON_Z ** 2
+    centre = p + z2 / (2 * n)
+    half = WILSON_Z * ((p * (1 - p) / n + z2 / (4 * n * n)) ** 0.5)
+    return max(0.0, (centre - half) / (1 + z2 / n))
 
 
 def load(path):
@@ -144,11 +197,19 @@ def run_clean(r, ref_p99):
             and float(r["p99_ms"]) < P99_FACTOR * ref_p99)
 
 
-def analyse(rows):
-    """rows: one mechanism's CSV rows. Returns {scope: result dict}."""
+def analyse(rows, sat_min=None, untraced_floor=None):
+    """rows: one mechanism's CSV rows. Returns {scope: result dict}.
+
+    sat_min: rates >= sat_min are saturation cells, kept out of the clean grid and reported
+    as values (december grid, redis). untraced_floor: the untraced capacity to use in the
+    loss lower bound when the grid does not find it (nginx: 50000). Both None = November
+    behaviour."""
     for r in rows:
         if r["role"].startswith("W"):
             raise ValueError(f"warm-up row in CSV: {r['run_id']}")
+    all_rows = rows
+    if sat_min is not None:
+        rows = [r for r in all_rows if int(r["rate_target"]) < sat_min]
     rates = sorted({int(r["rate_target"]) for r in rows})
     lowest = [float(r["p99_ms"]) for r in rows
               if r["traced"] == "0" and int(r["rate_target"]) == rates[0]]
@@ -167,10 +228,14 @@ def analyse(rows):
             a = [r for r in cell if r["traced"] == "0"]
             b = [r for r in cell if r["traced"] == "1"]
             gen = n_cpus(cell[0]["gen_cpus"])
+            k_a = sum(run_clean(r, ref_p99) for r in a)
+            k_b = sum(run_clean(r, ref_p99) for r in b)
             per_rate.append({
                 "rate": rate, "verdict": verdicts.pop(), "n_a": len(a), "n_b": len(b),
-                "clean_a": stable and bool(a) and all(run_clean(r, ref_p99) for r in a),
-                "clean_b": stable and bool(b) and all(run_clean(r, ref_p99) for r in b),
+                "k_a": k_a, "k_b": k_b,
+                "clean_a": stable and bool(a) and k_a == len(a),
+                "clean_b": stable and bool(b) and k_b == len(b),
+                "clean_b5": stable and bool(b) and k_b >= LOOSE_MIN_CLEAN,
                 "p99_a": statistics.median(float(r["p99_ms"]) for r in a) if a else None,
                 "p99_b": statistics.median(float(r["p99_ms"]) for r in b) if b else None,
                 "gen_a": 100 * statistics.median(float(r["loadgen_cpu_cores"]) for r in a) / gen if a else None,
@@ -181,8 +246,23 @@ def analyse(rows):
         cap_b = capacity(per_rate, "clean_b")
         above = [float(r["throughput"]) for r in rows if r["scope"] == scope and r["traced"] == "1"
                  and (cap_b[0] is None or int(r["rate_target"]) > cap_b[0])]
-        out[scope] = {"ref_p99": ref_p99, "rates": per_rate,
+        sat = []
+        if sat_min is not None:
+            for rate in sorted({int(r["rate_target"]) for r in all_rows if int(r["rate_target"]) >= sat_min}):
+                cell = [r for r in all_rows if r["scope"] == scope and int(r["rate_target"]) == rate]
+                if not cell:
+                    continue
+                a = [float(r["throughput"]) for r in cell if r["traced"] == "0"]
+                b = [float(r["throughput"]) for r in cell if r["traced"] == "1"]
+                u, t = statistics.median(a), statistics.median(b)
+                sat.append({"rate": rate, "verdict": cell[0]["bracket_verdict"], "n_a": len(a), "n_b": len(b),
+                            "untraced": u, "traced": t, "loss": (u - t) / u,
+                            "lost_max": max((int(r["mech_lost"]) for r in cell if r["traced"] == "1"), default=0)})
+        u_ref = sat[0]["untraced"] if sat else untraced_floor
+        out[scope] = {"ref_p99": ref_p99, "rates": per_rate, "sat": sat, "u_ref": u_ref,
                       "cap_a": capacity(per_rate, "clean_a"), "cap_b": cap_b,
+                      "cap_b5": capacity(per_rate, "clean_b5"),
+                      "onset_run": next((p["rate"] for p in per_rate if p["k_b"] < p["n_b"]), None),
                       "fail_a": first_fail(per_rate, "clean_a"), "fail_b": first_fail(per_rate, "clean_b"),
                       "plateau_b": (min(above), max(above)) if above and not cap_b[1] else None,
                       "onset": next((p["rate"] for p in per_rate if p["lost_max"] > 0), None)}
@@ -221,14 +301,14 @@ def loss_bound(res):
     """-> (lower bound on the loss in rate units, the same in % of the untraced capacity,
     grid step at the traced failure), or (None, None, None) when undefined (no untraced
     capacity, or a traced arm that never failed). See the module docstring."""
-    ca, cb, fb = res["cap_a"][0], res["cap_b"][0], res["fail_b"]
+    ca, cb, fb = res.get("u_ref") or res["cap_a"][0], res["cap_b"][0], res["fail_b"]
     if ca is None or fb is None:
         return None, None, None
     return ca - fb, 100 * (ca - fb) / ca, (fb - cb if cb is not None else None)
 
 
 def loss_text(res, top):
-    ca, fb = res["cap_a"][0], res["fail_b"]
+    ca, fb = res.get("u_ref") or res["cap_a"][0], res["fail_b"]
     if ca is None:
         return "undefined: untraced not clean even at the lowest tested rate"
     if fb is None:
@@ -239,7 +319,7 @@ def loss_text(res, top):
     if d == 0:
         return (f"> 0 {UNIT} (traced first failed at {fb}, where untraced was clean); "
                 "size not resolved by the rate grid")
-    return f">= {d} {UNIT} (>= {pct:.1f} % of untraced capacity {ca}); lower bound, traced first failed at {fb}"
+    return f">= {d:g} {UNIT} (>= {pct:.1f} % of untraced capacity {ca:g}); lower bound, traced first failed at {fb}"
 
 
 def plateau_text(res):
@@ -253,39 +333,107 @@ def fmt(x, nd=2):
     return "NA" if x is None else f"{x:.{nd}f}"
 
 
-def render(results, inputs):
-    lines = [f"# {WL} capacity and drop onset, Platform L", "",
+def fine_header(results):
+    """Header lines of the December fine-grid report (no effect on the November output)."""
+    n = max((p["n_b"] for _, by in results for res in by.values() for p in res["rates"]), default=6)
+    lines = ["", "December fine grid (pre-registration section 4): one try per cell, "
+                 f"{n} traced runs per rate, in separate result directories from the November data.",
+             f"- k/{n}: traced runs clean at that rate, per arm. A rate is clean only if all {n} traced runs "
+             "are clean and the bracket is ok.",
+             f"- {n} of {n} clean has a Wilson 95 % lower bound of {wilson_lower(n, n):.2f} on the true clean rate.",
+             f"- Sensitivity (labelled, not the capacity rule): \"at least {LOOSE_MIN_CLEAN} of {n}\" traced runs clean.",
+             "- Failure onset: the lowest rate with at least one failed traced run."]
+    if WL in UNTRACED_FLOOR:
+        u = UNTRACED_FLOOR[WL]
+        lines.append(f"- Untraced capacity is not found by this grid: it stays at least {u} {UNIT}, limited by the "
+                     f"load generator. The throughput loss therefore stays a lower bound, "
+                     f"({u} - first failing traced rate) / {u}.")
+    if WL in SATURATION_MIN_RATE:
+        m = SATURATION_MIN_RATE[WL]
+        lines.append(f"- Saturation cell: a rate of {m} {UNIT} or more (the single command thread is saturated). "
+                     "The clean rule is not applied there: untraced capacity is the median achieved throughput of the "
+                     "untraced runs, traced capacity the median achieved throughput of the traced runs, and the loss is "
+                     "(untraced - traced) / untraced, a value (not a bound).")
+    return lines
+
+
+def render(results, inputs, fine=False, tag=None):
+    title = f"# {WL} capacity and drop onset, Platform L" + (f" (fine grid, tag `{tag}`)" if fine and tag else "")
+    lines = [title, "",
              "Generated by `analysis/capacity_report.py`; do not edit by hand. "
              "Criteria and definitions are in that file's header.", "",
              f"- harness commit: {git_head()}",
              f"- python: {platform.python_version()}"]
     for mech, path in inputs:
         lines.append(f"- input `{os.path.relpath(path, ROOT).replace(os.sep, '/')}` sha256 `{sha256(path)}`")
-    for mech, path in [(m, csv_path(m)) for m in MECHS if m not in dict(inputs)]:
+    for mech, path in [(m, csv_path(m, tag)) for m in MECHS if m not in dict(inputs)]:
         lines.append(f"- {mech}: no capacity CSV yet (`{os.path.relpath(path, ROOT).replace(os.sep, '/')}`)")
+    if fine:
+        lines += fine_header(results)
     for mech, by_scope in results:
         for scope, res in by_scope.items():
             top = res["rates"][-1]["rate"]
             lines += ["", f"## {mech} {scope}", "",
                       f"Reference p99 (untraced, {res['rates'][0]['rate']} {UNIT}): {res['ref_p99']:.3f} ms; "
-                      f"clean limit {P99_FACTOR * res['ref_p99']:.3f} ms.", "",
-                      f"| rate ({UNIT}) | bracket | untraced clean | traced clean | p99 untraced (ms) | p99 traced (ms) "
-                      "| gen CPU untraced (%) | gen CPU traced (%) | max lost (events) | median drop rate |",
-                      "|---|---|---|---|---|---|---|---|---|---|"]
-            for p in res["rates"]:
-                lines.append(f"| {p['rate']} | {p['verdict']} | {'yes' if p['clean_a'] else 'no'} "
-                             f"| {'yes' if p['clean_b'] else 'no'} | {fmt(p['p99_a'], 3)} | {fmt(p['p99_b'], 3)} "
-                             f"| {fmt(p['gen_a'], 1)} | {fmt(p['gen_b'], 1)} | {p['lost_max']} "
-                             f"| {fmt(p['drop_med'], 6)} |")
+                      f"clean limit {P99_FACTOR * res['ref_p99']:.3f} ms.", ""]
+            if fine:
+                n = max(p["n_b"] for p in res["rates"])
+                lines += [f"| rate ({UNIT}) | bracket | traced clean k/{n} | traced clean | "
+                          f"traced clean, at least {LOOSE_MIN_CLEAN} of {n} (sensitivity) | untraced clean k/{res['rates'][0]['n_a']} "
+                          "| untraced clean | p99 untraced (ms) | p99 traced (ms) "
+                          "| gen CPU untraced (%) | gen CPU traced (%) | max lost (events) | median drop rate |",
+                          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+                for p in res["rates"]:
+                    lines.append(f"| {p['rate']} | {p['verdict']} | {p['k_b']}/{p['n_b']} "
+                                 f"| {'yes' if p['clean_b'] else 'no'} | {'yes' if p['clean_b5'] else 'no'} "
+                                 f"| {p['k_a']}/{p['n_a']} | {'yes' if p['clean_a'] else 'no'} "
+                                 f"| {fmt(p['p99_a'], 3)} | {fmt(p['p99_b'], 3)} "
+                                 f"| {fmt(p['gen_a'], 1)} | {fmt(p['gen_b'], 1)} | {p['lost_max']} "
+                                 f"| {fmt(p['drop_med'], 6)} |")
+            else:
+                lines += [f"| rate ({UNIT}) | bracket | untraced clean | traced clean | p99 untraced (ms) | p99 traced (ms) "
+                          "| gen CPU untraced (%) | gen CPU traced (%) | max lost (events) | median drop rate |",
+                          "|---|---|---|---|---|---|---|---|---|---|"]
+                for p in res["rates"]:
+                    lines.append(f"| {p['rate']} | {p['verdict']} | {'yes' if p['clean_a'] else 'no'} "
+                                 f"| {'yes' if p['clean_b'] else 'no'} | {fmt(p['p99_a'], 3)} | {fmt(p['p99_b'], 3)} "
+                                 f"| {fmt(p['gen_a'], 1)} | {fmt(p['gen_b'], 1)} | {p['lost_max']} "
+                                 f"| {fmt(p['drop_med'], 6)} |")
             for arm, key in (("untraced", "a"), ("traced", "b")):
+                if fine and key == "a" and res["u_ref"]:
+                    continue  # the grid does not find the untraced capacity; the line below states the one used
                 cap, _, stray = res["cap_" + key]
                 s = interval_text(cap, res["fail_" + key])
                 if stray:
                     s += f"; clean again above a failure at {', '.join(map(str, stray))} (not counted)"
                 lines.append(f"- {arm} capacity ({UNIT}): {s}")
+            if fine:
+                cap5, _, stray5 = res["cap_b5"]
+                lines.append(f"- traced capacity, at least {LOOSE_MIN_CLEAN} of 6 clean (sensitivity, not the rule): "
+                             f"{interval_text(cap5, next((p['rate'] for p in res['rates'] if not p['clean_b5']), None))}")
+                onset = res["onset_run"]
+                lines.append(f"- failure onset: {onset if onset is not None else f'none up to {top}'} {UNIT} "
+                             "(lowest rate with at least one failed traced run)")
+                drift = [p["rate"] for p in res["rates"] if p["verdict"] != "ok"]
+                if drift:
+                    lines.append(f"- drift brackets (both arms not clean): {', '.join(map(str, drift))} {UNIT}")
+                if res["sat"]:
+                    lines.append(f"- untraced capacity: {res['u_ref']:.0f} {UNIT} "
+                                 "(saturation cell, median achieved throughput)")
+                elif res["u_ref"]:
+                    lines.append(f"- untraced capacity: at least {res['u_ref']} {UNIT} "
+                                 "(fixed, generator-limited; not re-tested in this grid)")
             lines.append(f"- throughput loss: {loss_text(res, top)}")
             lines.append(f"- traced throughput served above capacity (plateau): {plateau_text(res)}")
             lines.append(f"- drop onset: {res['onset'] if res['onset'] is not None else f'none up to {top}'} {UNIT}")
+            if res["sat"]:
+                lines += ["", f"Saturation cell(s), {mech} {scope} (value, not a bound; the clean rule is not applied):", "",
+                          f"| rate ({UNIT}) | cell | bracket | untraced runs | traced runs | untraced capacity ({UNIT}, median achieved) "
+                          f"| traced capacity ({UNIT}, median achieved) | loss (%) | max lost (events) |",
+                          "|---|---|---|---|---|---|---|---|---|"]
+                for sc in res["sat"]:
+                    lines.append(f"| {sc['rate']} | saturation cell | {sc['verdict']} | {sc['n_a']} | {sc['n_b']} "
+                                 f"| {sc['untraced']:.0f} | {sc['traced']:.0f} | {100 * sc['loss']:.1f} | {sc['lost_max']} |")
     return "\n".join(lines) + "\n"
 
 
@@ -293,14 +441,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--workload", choices=sorted(WORKLOADS), default="nginx")
+    ap.add_argument("--capacity-tag", default=None,
+                    help="read <mech>/capacity-TAG/ (the december fine grid); default: the November data")
     args = ap.parse_args()
     global WL, UNIT, OUT
     WL, UNIT = args.workload, WORKLOADS[args.workload][2]
-    OUT = os.path.join(ROOT, "analysis", "results", f"{WL}_L_capacity.md")
-    inputs = [(m, csv_path(m)) for m in MECHS if os.path.isfile(csv_path(m))]
+    tag = args.capacity_tag
+    OUT = out_path(WL, tag)
+    inputs = [(m, csv_path(m, tag)) for m in MECHS if os.path.isfile(csv_path(m, tag))]
     if not inputs:
-        sys.exit(f"no capacity CSVs yet: run `sudo bash run_workload.sh {WL} --capacity R1,R2,...` first")
-    text = render([(m, analyse(load(p))) for m, p in inputs], inputs)
+        sys.exit(f"no capacity CSVs yet: run `sudo bash run_workload.sh {WL} --capacity R1,R2,..."
+                 f"{' --capacity-tag ' + tag if tag else ''}` first")
+    kw = {"sat_min": SATURATION_MIN_RATE.get(WL), "untraced_floor": UNTRACED_FLOOR.get(WL)} if tag else {}
+    text = render([(m, analyse(load(p), **kw)) for m, p in inputs], inputs, fine=bool(tag), tag=tag)
     if args.check:
         with open(OUT, encoding="utf-8") as f:
             # the commit line legitimately changes after committing the output

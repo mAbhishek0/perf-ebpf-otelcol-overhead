@@ -9,6 +9,7 @@
 #   sudo bash run_workload.sh nginx --mech ebpfstats      # eBPF with bpf_stats_enabled=1 (in-kernel probe time); alone, both scopes
 #   sudo bash run_workload.sh nginx --mech perf --block 2   # second A-B-A block -> results-block2
 #   sudo bash run_workload.sh nginx --capacity 40000,44000,47000,50000   # capacity test -> <mech>/capacity
+#   sudo bash run_workload.sh nginx --capacity 44000,45000 --capacity-reps 6 --capacity-tag dec   # -> <mech>/capacity-dec, ids L_capdec_…
 #
 # Order (decided): mechanisms in the given order; per mechanism the load levels
 # in a seeded shuffle (recorded in results/order.txt), level outer, scope
@@ -27,8 +28,8 @@ need_root
 # Runs as a transient service in bench.slice (see bench_detach in lib.sh).
 bench_detach "bench-${1:-run}" "$0" "$@"
 
-WL=${1:?usage: run_workload.sh nginx|fio|redis [--mech a,b] [--levels 1,2] [--scopes narrow,wide] [--smoke] [--block N] [--capacity R1,R2]}; shift
-MECHS="" LEVELS="" SCOPES="" SMOKE=0 BLOCK=1 CAPACITY_RATES=""
+WL=${1:?usage: run_workload.sh nginx|fio|redis [--mech a,b] [--levels 1,2] [--scopes narrow,wide] [--smoke] [--block N] [--capacity R1,R2 [--capacity-reps N] [--capacity-tag TAG]]}; shift
+MECHS="" LEVELS="" SCOPES="" SMOKE=0 BLOCK=1 CAPACITY_RATES="" CAP_REPS_ARG="" CAP_TAG_ARG=""
 while (( $# )); do
   case $1 in
     --mech) MECHS=$2; shift 2 ;;
@@ -37,6 +38,8 @@ while (( $# )); do
     --smoke) SMOKE=1; shift ;;
     --block) BLOCK=$2; shift 2 ;;
     --capacity) CAPACITY_RATES=$2; shift 2 ;;
+    --capacity-reps) CAP_REPS_ARG=$2; shift 2 ;;
+    --capacity-tag) CAP_TAG_ARG=$2; shift 2 ;;
     *) die "unknown option $1" ;;
   esac
 done
@@ -48,14 +51,16 @@ done
 # failure is kept as a result (bracket.sh), not retried. Default scope wide
 # and mechanisms perf,ebpf; the collector is refused — its scraper cost is
 # rate-invariant by construction, so it has no rate-dependent onset to find.
-CAPACITY=0
+CAPACITY=0 CAPACITY_TAG="" CAPACITY_SUBDIR=capacity
 if [[ -n $CAPACITY_RATES ]]; then
   (( ! SMOKE && BLOCK == 1 )) && [[ -z $LEVELS ]] || die "--capacity cannot be combined with --smoke, --block or --levels"
   CAPACITY=1
   LEVELS=$(capacity_levels "$CAPACITY_RATES")
   MECHS=${MECHS:-perf,ebpf} SCOPES=${SCOPES:-wide}
   [[ ,$MECHS, == *,collector,* ]] && die "--capacity: the collector is rate-invariant (scraper mode); use perf and/or ebpf"
-  MEASURED_REPS=$CAPACITY_REPS MAX_TRIES=1
+  capacity_setup "$CAP_REPS_ARG" "$CAP_TAG_ARG"   # MEASURED_REPS, MAX_TRIES=1, CAPACITY_SUBDIR
+elif [[ -n $CAP_REPS_ARG || -n $CAP_TAG_ARG ]]; then
+  die "--capacity-reps and --capacity-tag need --capacity"
 fi
 MECHS=${MECHS:-perf,ebpf,collector}
 # perftrace (perf trace alone) is wide only: default its scope, refuse --smoke, narrow and mixing.
@@ -63,7 +68,7 @@ MECHS=${MECHS:-perf,ebpf,collector}
 SCOPES=${SCOPES:-narrow,wide}
 perftrace_policy "$MECHS" "$SMOKE" "$SCOPES"
 ebpfstats_policy "$MECHS" "$SMOKE" "$SCOPES" "$CAPACITY"
-export CAPACITY CAPACITY_RATES
+export CAPACITY CAPACITY_RATES CAPACITY_TAG
 case $WL in
   nginx) WL_DIRNAME=nginx-wrk2 ;;
   fio)   WL_DIRNAME=fio ;;
@@ -130,7 +135,7 @@ for m in ${MECHS//,/ }; do
   source "$(mech_file "$m")"
   rdir="$LAPTOP_ROOT/$WL_DIRNAME/$m/results"
   if (( CAPACITY )); then
-    rdir="$LAPTOP_ROOT/$WL_DIRNAME/$m/capacity"
+    rdir="$LAPTOP_ROOT/$WL_DIRNAME/$m/$CAPACITY_SUBDIR"
     mapfile -t order < <(seeded_shuffle "$(( SHUFFLE_SEED + $(cksum <<<"$m capacity" | cut -d" " -f1) % 100000 ))" ${LEVELS//,/ })
   elif (( BLOCK == 1 )); then
     (( SMOKE )) && rdir="$rdir/smoke"

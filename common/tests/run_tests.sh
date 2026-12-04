@@ -45,6 +45,18 @@ t_die "capacity non-number" capacity_levels "40k"
 t_die "capacity zero-led" capacity_levels "040000"
 t_die "capacity repeat" capacity_levels "40000,44000,40000"
 
+# --- capacity_setup: --capacity-reps / --capacity-tag (Dec 2026 fine grid) ---
+t_eq "run_id capacity tag" "L_capdec_nginx_perf_wide_ER44000_try1_B3" "$(CAPACITY=1 CAPACITY_TAG=dec run_id nginx perf wide R44000 1 B3)"
+t_eq "run_id capacity empty tag unchanged" "L_cap_nginx_perf_wide_ER44000_try1_B3" "$(CAPACITY=1 CAPACITY_TAG= run_id nginx perf wide R44000 1 B3)"
+t_eq "capacity default dir/reps/tries" "capacity 3 3 1" "$(CAPACITY_REPS=3; capacity_setup "" ""; echo "$CAPACITY_SUBDIR $CAPACITY_REPS $MEASURED_REPS $MAX_TRIES")"
+t_eq "capacity tag dec reps 6" "capacity-dec 6 6 1 dec" "$(CAPACITY_REPS=3; capacity_setup 6 dec; echo "$CAPACITY_SUBDIR $CAPACITY_REPS $MEASURED_REPS $MAX_TRIES $CAPACITY_TAG")"
+t_die "capacity bad tag" capacity_setup 6 "a/b"
+t_die "capacity bad tag dash" capacity_setup 6 "-x"
+t_die "capacity bad reps" capacity_setup 0 dec
+t_die "capacity reps word" capacity_setup six dec
+# the bracket runs MEASURED_REPS traced runs: 6 B roles for --capacity-reps 6
+t_eq "capacity 6 B runs" "B1 B2 B3 B4 B5 B6" "$(CAPACITY_REPS=3; capacity_setup 6 dec; for (( r=1; r<=MEASURED_REPS; r++ )); do printf 'B%s ' "$r"; done | sed 's/ $//')"
+
 # --- block_order (block >= 2: block 1's last order, reversed) ---
 bo=$(mktemp)
 printf '%s\n' "2026-11-07T18:20:10+05:30 ebpf levels: 2 4 3 1 scopes: narrow,wide" \

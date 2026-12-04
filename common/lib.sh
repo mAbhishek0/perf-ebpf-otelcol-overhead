@@ -90,9 +90,10 @@ gt() { awk -v a="$1" -v b="$2" 'BEGIN{ exit !(a>b) }'; }
 
 # run_prefix  — "L" for block 1 (the original matrices keep their ids), "L_b2"
 # for block 2, … (PLAN.md: every cell runs as 2 independent A-B-A blocks);
-# "L_cap" for the capacity / drop-onset test (run_workload.sh --capacity).
+# "L_cap" for the capacity / drop-onset test (run_workload.sh --capacity), and
+# "L_cap<TAG>" with --capacity-tag TAG (no collision with the untagged runs).
 run_prefix() {
-  if (( ${CAPACITY:-0} )); then printf '%s_cap' "$PLATFORM"
+  if (( ${CAPACITY:-0} )); then printf '%s_cap%s' "$PLATFORM" "${CAPACITY_TAG:-}"
   elif (( ${BLOCK:-1} == 1 )); then printf '%s' "$PLATFORM"
   else printf '%s_b%s' "$PLATFORM" "$BLOCK"; fi
 }
@@ -107,6 +108,23 @@ capacity_levels() {
     seen+="$r,"; out+="R$r,"
   done
   printf '%s' "$out"
+}
+
+# capacity_setup REPS TAG  — the capacity options of run_workload.sh. REPS ""
+# keeps CAPACITY_REPS from config.env; TAG "" keeps the November layout
+# (<mech>/capacity, run ids L_cap_…). With TAG: <mech>/capacity-TAG, L_capTAG_….
+# Sets CAPACITY_REPS, CAPACITY_TAG, CAPACITY_SUBDIR, MEASURED_REPS and MAX_TRIES
+# (one try per cell: a drift failure is kept as a result, not retried).
+capacity_setup() {
+  local reps=${1:-} tag=${2:-}
+  if [[ -n $reps ]]; then
+    [[ $reps =~ ^[1-9][0-9]*$ ]] || die "bad --capacity-reps '$reps' (positive integer)"
+    CAPACITY_REPS=$reps
+  fi
+  [[ -z $tag || $tag =~ ^[A-Za-z0-9]+$ ]] || die "bad --capacity-tag '$tag' (letters and digits only)"
+  CAPACITY_TAG=$tag
+  CAPACITY_SUBDIR=capacity${tag:+-$tag}
+  MEASURED_REPS=$CAPACITY_REPS MAX_TRIES=1
 }
 
 # block_order ORDER_TXT LEVELS  — block 1's last recorded level order, reversed,
