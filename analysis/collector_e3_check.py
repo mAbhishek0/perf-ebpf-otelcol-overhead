@@ -154,7 +154,7 @@ def covariate_rhos(rows, p99_key="p99_ms"):
     return out
 
 
-VERDICT = """## Verdict: narrowed to a low untraced baseline at E3 in block 1; the cause of that low baseline is open
+VERDICT = """## Verdict: narrowed to a low untraced baseline at E3 (both untraced runs in block 1; one low untraced run in block 2 wide); the cause of the low baseline is open
 
 Question (reviewer, Task 10): why is the collector's nginx p99 about 13 % higher than its untraced baseline at
 E3 (20000 req/s), in both scopes? Earlier State text said "likely low baselines, unresolved". Data: the nginx
@@ -166,12 +166,16 @@ What the tables show:
    block x scope cells (median of B1..B6: 3.23, 3.30, 3.09 and 3.28 ms, table 1). The untraced p99 differs:
    2.82 and 2.86 ms (narrow) and 2.87 and 2.87 ms (wide) in block 1, but 3.21, 3.10 (narrow) and 3.19, 2.72 ms
    (wide) in block 2. Hence the ratios 1.136 and 1.152 in block 1 against 0.981 and 1.110 in block 2.
-   All 4 of 4 untraced collector runs at E3 in block 1 are below 3.0 ms; 1 of 4 in block 2 (table 3).
+   All 4 of 4 untraced collector runs at E3 in block 1 are below 3.0 ms; 1 of 4 in block 2 (table 3). In block 2
+   the wide rise (1.110) rests on one low untraced run: A2 was 2.72 ms against A1 3.19 ms and a traced median of
+   3.28 ms. Block 2 narrow shows no rise at all (ratio 0.981). So block 2 does not replicate a collector effect.
 2. The E3 untraced baseline is the least repeatable of the four levels. Over the 12 untraced cells
    (3 mechanisms x 2 blocks x 2 scopes) the E3 baseline ranges from 2.84 to 3.33 ms (max/min 1.174); E1, E2
    and E4 have max/min 1.069, 1.109 and 1.072 (table 2). Within the collector's own matrix the baseline also
    dips below E2 (E3 / E2 = 0.805 to 0.898 in the four cells), although p99 rises with rate at E1, E2 and E4.
-   Because the traced p99 does not dip, the dip alone creates a ratio above 1.
+   The dip is smaller on the traced side: traced median E3 against E2 is 3.23 against 3.24 ms in block 1 narrow
+   and 3.09 against 3.51 ms in block 2 narrow, while the untraced E3 is about 0.8 to 0.9 of E2. In block 1 that
+   difference alone makes a ratio above 1.
 3. It is not specific to the collector. The perf matrix has the same pattern in block 1 narrow (untraced
    2.88 and 2.84 ms, traced median 3.17 ms, ratio 1.110; 3 of 4 block-1 untraced runs under 3.0 ms). eBPF narrow
    at E3 shows no bump (ratios 0.945 and 0.961), and eBPF wide at E3 (1.403, 1.547) has a real tail effect of its
@@ -194,7 +198,8 @@ traced runs) were low in all four block-1 collector cells, so it is a condition 
 and not one odd run, but no recorded covariate identifies the condition. Hypotheses not tested here: a wrk2
 rate-calibration effect at 20000 req/s, a scheduler or idle-state effect on the workload CPUs.
 
-Consequence for the paper: the collector's E3 p99 "effect" (block 1 +13 to +15 %, two-block test +12 % wide only)
+Consequence for the paper: the collector's E3 p99 "effect" (block 1 +13 to +15 %, two-block test +12 % wide only,
+the block-2 part resting on one low untraced run)
 should be reported as a baseline anomaly at E3 that the traced side does not share, not as a collector cost.
 The tail result for the collector stays "no tail effect", with the E3 p99 bump listed as an unexplained
 baseline-dependent deviation. Nothing here changes any number in the tables.

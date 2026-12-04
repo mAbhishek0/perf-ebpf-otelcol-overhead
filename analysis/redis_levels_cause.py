@@ -36,6 +36,7 @@ import redis_levels as rl  # noqa: E402
 
 DIAG = (("20261112-185303", 2500), ("20261112-194555", 5000))
 BURST_GAP_NS = 2_000_000       # a gap above 2 ms between two sends starts a new burst (bursts are about 1-3 ms wide, 20 ms apart)
+TIE_COVARIATES = ("freq_max_khz",)   # capped at 2.9 GHz: most runs tie, so a sign test on it is meaningless
 PERCENTILE_COVARIATES = ("loadgen_cpu_cores", "workload_cpu_cores", "freq_min_khz", "freq_max_khz",
                          "irq_workload_delta", "irq_dev_delta", "irq_timer_delta", "softirq_net_rx_delta",
                          "gap_s", "memtier_ramp_ops_per_sec", "loop_us_per_cycle", "throughput")
@@ -61,6 +62,21 @@ def sign_test_two_sided(k, n):
     """Exact two-sided binomial (p = 0.5) p-value for k successes in n trials."""
     pk = math.comb(n, k)
     return min(1.0, sum(math.comb(n, x) for x in range(n + 1) if math.comb(n, x) <= pk) / 2 ** n)
+
+
+def newcombe_diff_ci(x1, n1, x2, n2, z=1.959964):
+    """Newcombe hybrid-score 95 % CI (method 10, Wilson intervals) for p1 - p2; x = events, n = trials.
+    Returns (difference, lower, upper)."""
+    def wilson(x, n):
+        p = x / n
+        d = 1 + z * z / n
+        c = (p + z * z / (2 * n)) / d
+        h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+        return p, c - h, c + h
+    p1, l1, u1 = wilson(x1, n1)
+    p2, l2, u2 = wilson(x2, n2)
+    return (p1 - p2, p1 - p2 - math.sqrt((p1 - l1) ** 2 + (u2 - p2) ** 2),
+            p1 - p2 + math.sqrt((u1 - p1) ** 2 + (p2 - l2) ** 2))
 
 
 def percentile_in_group(values, i):
@@ -175,9 +191,12 @@ What the data show (all tests exploratory, post hoc):
    one. So a burst-shape explanation is not supported in the 1-thread setup. (In the earlier 2-thread diagnostic
    the level did track the offset between the two threads' bursts, 2 fast runs against 6; that setup was dropped
    by plan R17.)
-4. Not tracing. 2 of 96 untraced runs (2.1 %) and 10 of 288 traced runs (3.5 %) are on the second level (Fisher
-   exact p = 0.74). Not the block (6 and 6 of 192), not the scope (7 narrow, 5 wide), and no position in the
-   cell stands out (section 2; 1 to 3 of 48 for every role).
+4. No detectable difference with tracing, with low power. 2 of 96 untraced runs (2.1 %) and 10 of 288 traced
+   runs (3.5 %) are on the second level (Fisher exact p = 0.74; traced minus untraced +1.4 percentage points,
+   95 % CI -4.0 to +4.6 by the Newcombe hybrid score, section 2; 12 events in all). Not the block (6 and 6 of 192), not the
+   scope (7 narrow, 5 wide), and no position in the cell stands out (section 2; 1 to 3 of 48 for every role).
+   This sits in tension with the collector lead in item 5 (9 of the 12, exploratory, 5 looks): tracing as a
+   whole shows no difference, yet one mechanism holds most of the events, so the data cannot say either way.
 5. Two patterns that are unexplained leads, not findings. The collector matrix holds 9 of the 12 (9 of 128 runs
    against 3 of 256 for perf and eBPF; nominal Fisher p = 0.0034, one of 5 tests looked at, so about 0.017 if
    Bonferroni-corrected over those 5). The collector's redis receiver sends INFO commands to redis during the
@@ -191,8 +210,8 @@ What would test the remaining ideas, none of which this data can: (a) record the
 start and redis's own periodic work (serverCron runs every 100 ms, which is 5 bursts at 20 ms); (b) read memtier
 2.5.2's timer code to check whether the burst phase is fixed from connection time; (c) pin the collector's redis
 connection (INFO) off, to see if the collector excess goes away. Until then the paper should say: the second
-level is a redis-side batching difference seen in 3.1 % of runs, it is not explained, tracing does not change how
-often it occurs, and it costs about 6 to 9 % in p99 at rates up to 5000 req/s.
+level is a redis-side batching difference seen in 3.1 % of runs, it is not explained, no difference in how
+often it occurs was detected with tracing (low power), and it costs about 6 to 9 % in p99 at rates up to 5000 req/s.
 """
 
 
@@ -264,6 +283,14 @@ def render(root):
           fisher("20000 req/s vs lower rates", lambda r: r["rate"] == 20000),
           fisher("block 1 vs block 2", lambda r: r["block"] == "1"),
           fisher("wide vs narrow", lambda r: r["scope"] == "wide"), ""]
+    xt = sum(1 for r in rows if r["traced"] == "1" and r["level"] == "second")
+    nt = sum(1 for r in rows if r["traced"] == "1")
+    xu = sum(1 for r in rows if r["traced"] == "0" and r["level"] == "second")
+    nu = sum(1 for r in rows if r["traced"] == "0")
+    d, lo, hi = newcombe_diff_ci(xt, nt, xu, nu)
+    L += [f"Traced minus untraced share of second-level runs: {100 * d:.1f} percentage points, 95 % CI "
+          f"{100 * lo:.1f} to {100 * hi:.1f} (Newcombe hybrid score, Wilson intervals; {xt}/{nt} traced, {xu}/{nu} untraced). "
+          "With 12 events the interval is wide: it does not exclude a difference of a few percentage points either way.", ""]
 
     # 3. the second-level runs
     L += ["## 3. The second-level runs", "",
@@ -284,7 +311,8 @@ def render(root):
           f"With {len(second)} runs and no association the mean would be about 0.5. {len(PERCENTILE_COVARIATES)} covariates were looked at, "
           "so with no correction a nominal p near 0.04 is expected for about one of them by chance. loop_us_per_cycle is "
           "event-loop time divided by cycles, so it restates 'fewer cycles' and is not an independent check. workload_cpu_cores "
-          "is redis's own CPU (cgroup of the redis container).", "",
+          "is redis's own CPU (cgroup of the redis container). freq_max_khz is capped at 2.9 GHz and most runs tie, so 0 above 0.5 "
+          "there is a ties artifact and its p-value is not given; it is not a frequency effect.", "",
           "| covariate | mean percentile | runs above 0.5 | nominal two-sided sign-test p |", "|---|---|---|---|"]
     groups = {}
     for i, r in enumerate(rows):
@@ -307,7 +335,8 @@ def render(root):
             L.append(f"| {cov} | NA | NA | NA |")
         else:
             k = sum(p > 0.5 for p in ps)
-            L.append(f"| {cov} | {f2(statistics.mean(ps))} | {k} / {len(ps)} | {sign_test_two_sided(k, len(ps)):.4f} |")
+            pv = "n/a (ties)" if cov in TIE_COVARIATES else f"{sign_test_two_sided(k, len(ps)):.4f}"
+            L.append(f"| {cov} | {f2(statistics.mean(ps))} | {k} / {len(ps)} | {pv} |")
 
     # 5. diag send captures
     L += ["", "## 5. Memtier's send bursts in the 1-thread diagnostics (untraced, 16 runs per rate, 2 s capture each)", "",

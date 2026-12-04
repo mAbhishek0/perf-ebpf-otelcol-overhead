@@ -20,6 +20,13 @@ class T(unittest.TestCase):
     def test_fisher_all_equal_is_one(self):
         self.assertAlmostEqual(c.fisher_two_sided(5, 5, 5, 5), 1.0)
 
+    def test_newcombe_ci(self):
+        # known value 56/70 - 48/80, checked against the closed-form Wilson bounds computed separately: 0.0524 to 0.3339
+        d, lo, hi = c.newcombe_diff_ci(56, 70, 48, 80)
+        self.assertAlmostEqual(d, 0.2)
+        self.assertAlmostEqual(lo, 0.0524, places=3)
+        self.assertAlmostEqual(hi, 0.3339, places=3)
+
     def test_percentile(self):
         v = [10, 20, 30, 40]
         self.assertAlmostEqual(c.percentile_in_group(v, 0), 0.125)
