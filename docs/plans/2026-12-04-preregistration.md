@@ -66,3 +66,7 @@ In each `perftrace` cell, the number of calls counted by `perf trace` should be 
 ## 7. What was chosen after seeing the data
 
 The method of item 3 (section 3) was chosen after the data were seen. The first plan, a permutation test of pooled per-run ratios, was found invalid by a simulation, and the sup-p test replaced it. The family counts in section 2 were fixed on 2026-12-04, before any of the new arms ran.
+
+## Amendments
+
+Amendment 2026-12-04, before any new arm ran, after F1 was computed: the sup-p test uses the Berger-Boos correction (Berger and Boos 1994): nuisance set = intersection of each mechanism's own CI at level 1 - gamma/2, gamma = 0.005 (0.001 is unattainable because the smallest two-block p is 1/784); p = min(1, sup + gamma); empty set gives p = gamma. One nuisance set (nginx wide E4 p99, perf) is truncated at est + 8 (log scale) and flagged. The noise floor for a difference is sqrt(2) times the single-mechanism floor. Reason: the first implementation's union grid gave artificially unbounded CIs and had no size guarantee.
