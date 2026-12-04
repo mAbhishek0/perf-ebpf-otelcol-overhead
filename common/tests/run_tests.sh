@@ -663,6 +663,91 @@ STUB
 )
 read -r NPASS NFAIL < "$T/ptcount" 2>/dev/null || bad "perftrace block aborted (no count file)"
 
+# --- ebpfstats mechanism (own subshell: its mech.sh redefines mech_*; stubbed /proc tree) ---
+(
+  ES="$T/es"; mkdir -p "$ES"
+  source "$LAPTOP_ROOT/nginx-wrk2/ebpfstats/scripts/mech.sh"
+  t_eq "ebpfstats MECH_NAME" ebpfstats "$MECH_NAME"
+  t_eq "ebpfstats sets BPF_STATS_ENABLED" 1 "$BPF_STATS_ENABLED"
+  t_eq "ebpfstats columns" "bpf_run_time_ns:BPF_RUN_TIME_NS:ns
+bpf_run_cnt:BPF_RUN_CNT:count
+bpf_stats_enabled:BPF_STATS_ENABLED:flag" "$(mech_csv_columns)"
+  # the ebpf plugin's own functions are inherited, not copied
+  for f in mech_preflight mech_attach mech_detach mech_stats mech_sanity mech_window_open mech_window_close; do
+    declare -F "$f" >/dev/null && ok || bad "ebpfstats lacks $f"
+  done
+  for wl in fio redis-memtier; do
+    ( source "$LAPTOP_ROOT/$wl/ebpfstats/scripts/mech.sh" && [[ $MECH_NAME == ebpfstats && $BPF_STATS_ENABLED == 1 ]] \
+      && declare -F mech_window_open >/dev/null ) && ok || bad "$wl ebpfstats mech.sh"
+  done
+  # host setup writes 1 for this mechanism
+  (
+    source "$LAPTOP_ROOT/common/host.sh"
+    sysw() { echo "$1=$2" >> "$ES/sysw.log"; }
+    : > "$ES/sysw.log"; host_set_bpf_stats
+    t_eq "host setup gets bpf_stats 1" "/proc/sys/kernel/bpf_stats_enabled=1" "$(cat "$ES/sysw.log")"
+  )
+  # stub /proc: tracer pid 1234 has two distinct bpf programs, one duplicate fd of program 7, and a perf-event fd
+  PROC_ROOT="$ES/proc"; BPF_STATS_SYSCTL="$ES/sysctl"; echo 1 > "$BPF_STATS_SYSCTL"
+  mk_fdinfo() {  # PID FD PROGID RUN_TIME_NS RUN_CNT
+    printf 'pos:\t0\nflags:\t02000002\nprog_type:\t5\nprog_id:\t%s\nrun_time_ns:\t%s\nrun_cnt:\t%s\nrecursion_misses:\t0\n' "$3" "$4" "$5" > "$PROC_ROOT/$1/fdinfo/$2"
+  }
+  mk_fd() { ln -sfn "$3" "$PROC_ROOT/$1/fd/$2"; }
+  mkdir -p "$PROC_ROOT/1234/fd" "$PROC_ROOT/1234/fdinfo"
+  mk_fd 1234 3 anon_inode:bpf-prog; mk_fd 1234 4 anon_inode:bpf-prog; mk_fd 1234 5 'anon_inode:[perf_event]'; mk_fd 1234 6 anon_inode:bpf-prog
+  mk_fdinfo 1234 3 7 1000 10; mk_fdinfo 1234 4 8 2000 20; mk_fdinfo 1234 5 99 999999 999999; mk_fdinfo 1234 6 7 1000 10
+  tb="$ES/traced"; mkdir -p "$tb"; : > "$tb/mech.meta"; echo 1234 > "$tb/pids.tracer"
+  mech_window_open "$tb"
+  t_eq "open: stats flag read back" 1 "$(kv_get "$tb/mech.meta" BPF_STATS_ENABLED)"
+  mk_fdinfo 1234 3 7 1500 15; mk_fdinfo 1234 4 8 2600 26; mk_fdinfo 1234 6 7 1500 15
+  mech_window_close "$tb"
+  t_eq "run_time delta (bpf-prog fds only, program counted once)" 1100 "$(kv_get "$tb/mech.meta" BPF_RUN_TIME_NS)"
+  t_eq "run_cnt delta" 11 "$(kv_get "$tb/mech.meta" BPF_RUN_CNT)"
+  # untraced run: flag only, tracer state untouched, close is a no-op
+  ub="$ES/untraced"; mkdir -p "$ub"; : > "$ub/mech.meta"
+  mech_window_open "$ub"; mech_window_close "$ub"
+  t_eq "untraced: flag written" 1 "$(kv_get "$ub/mech.meta" BPF_STATS_ENABLED)"
+  t_eq "untraced: no BPF_RUN keys" no "$(kv_has "$ub/mech.meta" BPF_RUN_TIME_NS && echo yes || echo no)"
+  t_eq "untraced: no tracer file created" no "$([[ -e $ub/pids.tracer ]] && echo yes || echo no)"
+  echo 0 > "$BPF_STATS_SYSCTL"; ub2="$ES/untraced2"; mkdir -p "$ub2"; : > "$ub2/mech.meta"
+  mech_window_open "$ub2"; t_eq "untraced: flag 0 read back, not assumed" 0 "$(kv_get "$ub2/mech.meta" BPF_STATS_ENABLED)"
+  echo 1 > "$BPF_STATS_SYSCTL"
+  # traced run, but the tracer or its programs are missing: die, no zeros
+  mb="$ES/nopid"; mkdir -p "$mb"; : > "$mb/mech.meta"; echo 4321 > "$mb/pids.tracer"
+  t_die "open: tracer pid has no /proc entry" mech_window_open "$mb"
+  t_eq "open died without writing zeros" no "$(kv_has "$mb/mech.meta" BPF_OPEN_RUN_TIME_NS && echo yes || echo no)"
+  mkdir -p "$PROC_ROOT/4321/fd" "$PROC_ROOT/4321/fdinfo"; mk_fd 4321 3 'anon_inode:[perf_event]'
+  t_die "open: no bpf-prog fds" mech_window_open "$mb"
+  fb="$ES/flag0"; mkdir -p "$fb"; : > "$fb/mech.meta"; echo 1234 > "$fb/pids.tracer"; echo 0 > "$BPF_STATS_SYSCTL"
+  t_die "open: traced run with bpf_stats_enabled=0" mech_window_open "$fb"
+  echo 1 > "$BPF_STATS_SYSCTL"
+  cb="$ES/noopen"; mkdir -p "$cb"; : > "$cb/mech.meta"; echo 1234 > "$cb/pids.tracer"
+  t_die "close: traced run without open" mech_window_close "$cb"
+  # a program reloaded mid-window makes the counters go down: die
+  rb="$ES/reload"; mkdir -p "$rb"; : > "$rb/mech.meta"; echo 1234 > "$rb/pids.tracer"
+  mech_window_open "$rb"; mk_fdinfo 1234 3 7 5 1; mk_fdinfo 1234 4 8 5 1; mk_fdinfo 1234 6 7 5 1
+  t_die "close: counters went down" mech_window_close "$rb"
+  # run_workload policy: alone only; --smoke and both scopes are fine
+  t_ok  "ebpfstats policy: alone, both scopes" ebpfstats_policy ebpfstats 0 narrow,wide
+  t_ok  "ebpfstats policy: smoke allowed" ebpfstats_policy ebpfstats 1 narrow
+  t_die "ebpfstats policy: with perf refused" ebpfstats_policy ebpfstats,perf 0 narrow,wide
+  t_die "ebpfstats policy: with ebpf refused" ebpfstats_policy ebpf,ebpfstats 0 wide
+  t_ok  "ebpfstats policy: others untouched" ebpfstats_policy perf,ebpf,collector 0 narrow,wide
+  # the CSV ends with the three columns
+  _csv_cols
+  [[ "${CSV_COLS[*]: -3}" == "bpf_run_time_ns:mechcol:BPF_RUN_TIME_NS bpf_run_cnt:mechcol:BPF_RUN_CNT bpf_stats_enabled:mechcol:BPF_STATS_ENABLED" ]] && ok || bad "ebpfstats CSV tail: ${CSV_COLS[*]: -3}"
+  # wrappers and check scripts exist, run the right mechanism
+  for wl in nginx-wrk2 fio redis-memtier; do
+    grep -q -- '--mech ebpfstats' "$LAPTOP_ROOT/$wl/ebpfstats/scripts/run.sh" && ok || bad "$wl ebpfstats run.sh"
+    grep -q 'ebpfstats_check.sh' "$LAPTOP_ROOT/$wl/ebpfstats/scripts/check.sh" && ok || bad "$wl ebpfstats check.sh"
+    bash -n "$LAPTOP_ROOT/$wl/ebpfstats/scripts/check.sh" && ok || bad "$wl ebpfstats check.sh syntax"
+  done
+  bash -n "$LAPTOP_ROOT/common/ebpfstats_check.sh" && ok || bad "ebpfstats_check.sh syntax"
+  bash -n "$LAPTOP_ROOT/common/bpf_bg_check.sh" && ok || bad "bpf_bg_check.sh syntax"
+  echo "$NPASS $NFAIL" > "$T/escount"
+)
+read -r NPASS NFAIL < "$T/escount" 2>/dev/null || bad "ebpfstats block aborted (no count file)"
+
 # --- redis workload (own file and counters, for the same reason as fio's) ---
 bash "$LAPTOP_ROOT/redis-memtier/tests/test_redis.sh" >/dev/null 2>&1 && ok || bad "redis-memtier/tests/test_redis.sh (run it alone for details)"
 if [[ -n $PY ]]; then

@@ -204,3 +204,13 @@ perftrace_policy() {
   (( ! smoke )) || die "perftrace has no smoke cell (--smoke runs E1 narrow); run <workload>/perftrace/scripts/check.sh instead"
   [[ $scopes == wide ]] || die "perftrace is wide only (--scopes wide); got '$scopes'"
 }
+
+# ebpfstats_policy MECHS SMOKE SCOPES — what run_workload.sh allows for the
+# ebpfstats mechanism (eBPF with kernel.bpf_stats_enabled=1). Both scopes,
+# --smoke and --block 2 are fine; it must run alone, because the sysctl is
+# host-wide and would otherwise charge stats to the other mechanisms' runs.
+ebpfstats_policy() {
+  local mechs=$1
+  [[ ,$mechs, == *,ebpfstats,* ]] || return 0
+  [[ $mechs == ebpfstats ]] || die "ebpfstats must be run on its own (--mech ebpfstats): kernel.bpf_stats_enabled is host-wide and would charge the other mechanisms"
+}
