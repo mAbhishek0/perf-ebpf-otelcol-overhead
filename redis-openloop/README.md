@@ -53,7 +53,15 @@ Output per run, `ol.json`: schema version, rate, connections, duration, count,
 achieved rate, p50 / p99 / p999 / max in ms, late sends, errors, seed, window
 start and end (monotonic and wall clock). Percentiles are exact order statistics,
 nearest rank: `x[ceil(n * p / 100) - 1]` of the n sorted latencies. Replies that
-never arrive count as `incomplete` and are added to `ERRORS`.
+never arrive within the drain (10 s after the window) are reported as `incomplete`, and each is
+counted in the percentiles with latency (end of drain minus scheduled time), a lower bound. So p99 and p999 are
+conservative in such a run, and the row is flagged by `incomplete` (CSV column `ol_incomplete`). The run is not
+fatal. Error replies from redis are: `errors` above 0 makes `olredis` exit 1 and the run fails.
+
+The JSON also has the send lag, `send_lag_p99_ms` and `send_lag_max_ms`: the actual write time minus the scheduled
+time of every send (CSV column `ol_send_lag_p99_ms`). It shows whether the client itself kept the schedule. A
+deferred send (pipeline cap full) counts its whole deferral as lag. Extra CSV columns: `ol_late_sends`,
+`ol_incomplete`, `ol_send_lag_p99_ms`.
 
 A small caveat on timing: `olredis` opens its 50 connections and waits 200 ms
 before its first send, so its window is about 0.3 s longer than memtier's
@@ -76,15 +84,23 @@ The ladder is the frozen one in `redis-memtier/pilot.env`; this arm runs only le
 
 `sudo bash redis-openloop/check.sh` runs untraced, at 2500 and 20000 req/s, once
 with memtier and once with `olredis` (10 s ramp and a 30 s window each, about 10
-minutes). It prints achieved rate, p50, p99, p999 and late sends side by side.
-It passes at a rate when:
+minutes). It prints rate, p50, p99, p999, late sends, incomplete, send lag and
+redis's own counters side by side. It passes at a rate when, for `olredis`:
 
-1. both generators reach the target rate within 1 %,
-2. `olredis` p50 is within 10 % of memtier's p50,
-3. `late_sends` is 0 (and no errors or unanswered requests).
+1. the achieved rate is within 1 % of the target rate (memtier too),
+2. redis's own command count is within 0.5 % of rate times window,
+3. GET misses are 0,
+4. errors are 0 and `incomplete` is 0,
+5. `late_sends` is 0,
+6. the send-lag p99 is below 0.1 ms (the client really keeps its schedule),
+7. `olredis` p50 is at most 1.1 times memtier's p50 (one-sided).
 
-p99 is shown but not judged. If the check fails, do not run the arm: fix or
-explain the difference first.
+The two-sided differences in p50 and p99 are printed but not judged. A lower p50
+for `olredis` is expected: memtier sends each connection's budget in a burst
+every 20 ms, so those requests queue behind each other inside redis and memtier's
+p50 comes out higher. `olredis` spaces its sends evenly, so its requests rarely
+queue. Only a p50 clearly higher than memtier's would be suspicious. If the check
+fails, do not run the arm: fix or explain the difference first.
 
 ## Commands on the laptop
 
@@ -107,5 +123,8 @@ plain gcc and with the `-std=gnu11 -fpermissive` fallback; the schedule has
 exactly rate times duration sends, spread evenly over the connections; the
 percentile code on known lists; at a low rate against a fake server with a fixed
 5 ms delay the latency is about 5 ms; with a 200 ms server stall the p99 includes
-the stall; the pipeline cap defers and counts sends; the parser; and that the
+the stall; the pipeline cap defers and counts sends; replies written one byte at a
+time; misses; one error reply (errors 1, exit 1); unanswered requests (flagged,
+exit 0, lower-bound tail); an over-capacity run (late sends rise, p99 grows); send
+lag; the parser; and that the
 plugin overrides only what it should.

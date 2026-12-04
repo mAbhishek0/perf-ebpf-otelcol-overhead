@@ -9,14 +9,18 @@
 # same wl_start / wl_ramp / wl_pre_window of the matrix (10 s ramp + CHECK_S s
 # window, CHECK_S default 30), on a configured, quiesced host (as
 # common/perftrace_check.sh: desktop stopped, services restored on exit).
-# It prints achieved rate, p50, p99 and late_sends side by side and a verdict.
+# It prints rate, latencies, late sends, send lag and redis counters side by side, and a verdict.
 #
-# PASS per rate when, for olredis against the target rate and against memtier:
-#   - achieved rate is within 1 % of the target rate (memtier too),
-#   - p50 is within 10 % of memtier's p50,
-#   - late_sends is 0.
-# p99 is shown, not judged: the two generators are expected to differ in the
-# tail (that difference is the reason for the arm). Exit status 1 on any FAIL.
+# PASS per rate when, for olredis (memtier is judged on the rate only):
+#   - achieved rate is within 1 % of the target rate (both generators),
+#   - redis's own command count (REDIS_CMDS_DELTA) is within 0.5 % of rate x window,
+#   - GET misses are 0, errors are 0, incomplete is 0, late_sends is 0,
+#   - send-lag p99 (actual write time minus scheduled time) is below 0.1 ms,
+#   - olredis p50 is at most 1.1 x memtier's p50 (one-sided).
+# p50 and p99 differences, both ways, are printed but not judged: memtier sends in
+# 20 ms bursts per connection, so its requests queue behind each other in redis
+# and its p50 is expected higher than olredis's, which spaces sends evenly.
+# Exit status 1 on any FAIL.
 #
 # Bundles: state/redis-ol-check/<ts>/ (gitignored). Summary:
 # logs/redis-ol-check_<ts>.txt — commit and push it.
@@ -94,8 +98,11 @@ within_pct() { awk -v a="$1" -v b="$2" -v p="$3" 'BEGIN{ d=a-b; if (d<0) d=-d; e
 {
   echo "# redis open-loop check $ts  kernel $(uname -r)  $(cat "$OLREDIS_STAMP" 2>/dev/null | tr '\n' ' ')"
   echo "# untraced; ${RAMP_S}s ramp (memtier) + ${CHECK_S}s window per row; not a measurement"
-  printf '%-4s %-9s %-4s %9s %11s %9s %9s %9s %10s\n' gen level rate target achieved p50_ms p99_ms p999_ms late_sends
+  printf '%-3s %-3s %7s %10s %8s %8s %8s %7s %6s %9s %9s %7s\n' gen lvl target achieved p50_ms p99_ms p999_ms late incompl lag_p99 redis_cmds misses
 } > "$sum"
+
+# col FILE KEY -> the value, or - if the run type has no such key
+col() { if kv_has "$1" "$2"; then kv_get "$1" "$2"; else echo -; fi; }
 
 FAILS=0
 for lvl in 1 4; do
@@ -103,22 +110,31 @@ for lvl in 1 4; do
   rate=$(level_rate "$lvl")
   for gen in mt ol; do
     e="$out/${gen}_E${lvl}/wl.env"
-    printf '%-4s E%-8s %-4s %9s %11s %9s %9s %9s %10s\n' "$gen" "$lvl" "" "$rate" "$(kv_get "$e" THROUGHPUT)" \
-      "$(kv_get "$e" P50_MS)" "$(kv_get "$e" P99_MS)" "$(kv_get "$e" P999_MS)" "$(kv_has "$e" OL_LATE_SENDS && kv_get "$e" OL_LATE_SENDS || echo -)" >> "$sum"
+    printf '%-3s E%-2s %7s %10s %8s %8s %8s %7s %6s %9s %9s %7s\n' "$gen" "$lvl" "$rate" "$(kv_get "$e" THROUGHPUT)" \
+      "$(kv_get "$e" P50_MS)" "$(kv_get "$e" P99_MS)" "$(kv_get "$e" P999_MS)" "$(col "$e" OL_LATE_SENDS)" \
+      "$(col "$e" OL_INCOMPLETE)" "$(col "$e" OL_SEND_LAG_P99_MS)" "$(kv_get "$e" REDIS_CMDS_DELTA)" "$(kv_get "$e" REDIS_MISSES_DELTA)" >> "$sum"
   done
   mt="$out/mt_E${lvl}/wl.env"; ol="$out/ol_E${lvl}/wl.env"
   v=PASS; why=""
   within_pct "$(kv_get "$mt" THROUGHPUT)" "$rate" 1 || { v=FAIL; why+=" memtier-rate-off-by-more-than-1%"; }
   within_pct "$(kv_get "$ol" THROUGHPUT)" "$rate" 1 || { v=FAIL; why+=" olredis-rate-off-by-more-than-1%"; }
-  within_pct "$(kv_get "$ol" P50_MS)" "$(kv_get "$mt" P50_MS)" 10 || { v=FAIL; why+=" p50-differs-by-more-than-10%"; }
+  within_pct "$(kv_get "$ol" REDIS_CMDS_DELTA)" "$(( rate * CHECK_S ))" 0.5 || { v=FAIL; why+=" redis-commands-not-within-0.5%-of-rate-x-window"; }
+  [[ "$(kv_get "$ol" REDIS_MISSES_DELTA)" == 0 ]] || { v=FAIL; why+=" GET-misses-not-0"; }
+  [[ "$(kv_get "$ol" ERRORS)" == 0 ]] || { v=FAIL; why+=" errors-not-0"; }
+  [[ "$(kv_get "$ol" OL_INCOMPLETE)" == 0 ]] || { v=FAIL; why+=" incomplete-not-0"; }
   [[ "$(kv_get "$ol" OL_LATE_SENDS)" == 0 ]] || { v=FAIL; why+=" late_sends-not-0"; }
-  [[ "$(kv_get "$ol" ERRORS)" == 0 ]] || { v=FAIL; why+=" olredis-errors-or-unanswered"; }
+  awk -v x="$(kv_get "$ol" OL_SEND_LAG_P99_MS)" 'BEGIN{exit !(x < 0.1)}' || { v=FAIL; why+=" send-lag-p99-not-below-0.1ms"; }
+  awk -v o="$(kv_get "$ol" P50_MS)" -v m="$(kv_get "$mt" P50_MS)" 'BEGIN{exit !(o <= 1.1 * m)}' || { v=FAIL; why+=" olredis-p50-above-1.1x-memtier-p50"; }
   echo "# E$lvl ($rate req/s): $v$why" >> "$sum"
+  # printed, not judged: two-sided differences, olredis relative to memtier
+  awk -v lv="$lvl" -v o50="$(kv_get "$ol" P50_MS)" -v m50="$(kv_get "$mt" P50_MS)" -v o99="$(kv_get "$ol" P99_MS)" -v m99="$(kv_get "$mt" P99_MS)" \
+    'BEGIN{ printf "# E%s difference olredis vs memtier (not judged): p50 %+.1f %%, p99 %+.1f %%\n", lv, 100*(o50-m50)/m50, 100*(o99-m99)/m99 }' >> "$sum"
   [[ $v == PASS ]] || FAILS=$((FAILS + 1))
 done
 {
-  echo "# criteria: both generators within 1 % of the target rate, olredis p50 within 10 % of memtier's, late_sends 0, no errors"
-  echo "# p99 and p999 are shown, not judged: the tail is where the two generators are expected to differ"
+  echo "# criteria (olredis; memtier only for the rate): achieved rate within 1 % of target; redis commands within 0.5 % of rate x window;"
+  echo "#   GET misses 0; errors 0; incomplete 0; late_sends 0; send-lag p99 < 0.1 ms; olredis p50 <= 1.1 x memtier p50 (one-sided)"
+  echo "# p50 and p99 differences are printed, not judged. memtier sends in 20 ms bursts, so its p50 is expected HIGHER than olredis's"
 } >> "$sum"
 cat "$sum" >&2
 (( FAILS == 0 )) || exit 1
