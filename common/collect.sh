@@ -61,9 +61,9 @@ LATE_KEYS=" IRQ_DEV_DELTA IRQ_TIMER_DELTA IRQ_IPI_DELTA IRQ_NMI_DELTA IRQ_PMI_DE
 _csv_cols() {
   local e names=" " hook_out
   CSV_COLS=("${CSV_COLUMNS[@]}")
-  WL_COL_UNITS=()
+  WL_COL_UNITS=(); MECH_COL_UNITS=()
+  for e in "${CSV_COLUMNS[@]}"; do names+="${e%%:*} "; done
   if declare -F wl_csv_columns >/dev/null; then
-    for e in "${CSV_COLUMNS[@]}"; do names+="${e%%:*} "; done
     hook_out=$(wl_csv_columns) || die "wl_csv_columns failed"
     # an empty hook output declares no columns (the loop is skipped)
     [[ -n $hook_out ]] && while IFS= read -r e; do
@@ -75,12 +75,26 @@ _csv_cols() {
       WL_COL_UNITS+=("${BASH_REMATCH[1]}:${BASH_REMATCH[3]}")
     done <<< "$hook_out"
   fi
+  # Optional mechanism hook (perftrace, ebpfstats, bpftrace): same grammar as
+  # wl_csv_columns; KEY is read from the run's mech.meta, NA on untraced runs.
+  # Absent for the finished mechanisms, so their CSVs and schemas are unchanged.
+  if declare -F mech_csv_columns >/dev/null; then
+    hook_out=$(mech_csv_columns) || die "mech_csv_columns failed"
+    [[ -n $hook_out ]] && while IFS= read -r e; do
+      [[ $e =~ ^([a-z][a-z0-9_]*):([A-Z][A-Z0-9_]*):([^:\"]+)$ ]] \
+        || die "mech_csv_columns: bad entry '$e' (want name:KEY:unit)"
+      [[ $names == *" ${BASH_REMATCH[1]} "* ]] && die "mech_csv_columns: column ${BASH_REMATCH[1]} already exists"
+      names+="${BASH_REMATCH[1]} "
+      CSV_COLS+=("${BASH_REMATCH[1]}:mechcol:${BASH_REMATCH[2]}")
+      MECH_COL_UNITS+=("${BASH_REMATCH[1]}:${BASH_REMATCH[3]}")
+    done <<< "$hook_out"
+  fi
   (( ${CAPACITY:-0} )) && CSV_COLS+=(bracket_verdict:verdict:VERDICT)
   return 0
 }
 
 _col_file() {
-  case $1 in run_meta) echo run_meta.env;; wl|wlcol) echo wl.env;; samples) echo samples/summary.env;; cooldown) echo cooldown.env;; mech) echo mech.stats;; power) echo power.env;; esac
+  case $1 in run_meta) echo run_meta.env;; wl|wlcol) echo wl.env;; mechcol) echo mech.meta;; samples) echo samples/summary.env;; cooldown) echo cooldown.env;; mech) echo mech.stats;; power) echo power.env;; esac
 }
 _csvq() { local v=${1//\"/\"\"}; printf '"%s"' "$v"; }
 
@@ -106,12 +120,12 @@ collect() {
         IFS=: read -r name src key <<<"$col"
         f="$b/$(_col_file "$src")"
         if [[ $src == verdict ]]; then val=$(kv_get "$v" VERDICT)
-        elif [[ $src == mech && $traced == 0 ]]; then val=NA
+        elif [[ ( $src == mech || $src == mechcol ) && $traced == 0 ]]; then val=NA
         elif [[ $LATE_KEYS == *" $key "* ]] && ! kv_has "$b/run_meta.env" RUN_SCHEMA; then val=NA
         else val=$(kv_get "$f" "$key") || die "collect: $b lacks $key"
         fi
         # hook columns must be non-negative plain decimal numbers; a future text column needs this rule widened
-        if [[ $src == wlcol && ! $val =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+        if [[ ( $src == wlcol || ( $src == mechcol && $traced != 0 ) ) && ! $val =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
           die "collect: $b $key='$val' is not a non-negative number"
         fi
         line+="${line:+,}$(_csvq "$val")"
@@ -146,6 +160,12 @@ _schema_freeze() {  # RDIR MECH
     if (( ${#WL_COL_UNITS[@]} )); then
       printf '  "workload_column_units": {'
       for col in "${WL_COL_UNITS[@]}"; do printf '%s"%s": "%s"' "$([[ $first == 1 ]] || echo ', ')" "${col%%:*}" "${col#*:}"; first=0; done
+      printf '},\n'; first=1
+    fi
+    # Units of the mechanism's own CSV columns (mech_csv_columns), same rule.
+    if (( ${#MECH_COL_UNITS[@]} )); then
+      printf '  "mechanism_column_units": {'
+      for col in "${MECH_COL_UNITS[@]}"; do printf '%s"%s": "%s"' "$([[ $first == 1 ]] || echo ', ')" "${col%%:*}" "${col#*:}"; first=0; done
       printf '},\n'; first=1
     fi
     # Collector constants only in collector dirs: adding them everywhere would

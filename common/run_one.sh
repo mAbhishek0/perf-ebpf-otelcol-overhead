@@ -39,11 +39,15 @@ run_one() {
   # --- measured window ---
   u0=$(cgroup_usec "$(cat "$b/cgroup_path")")
   net_snap > "$b/net_before.txt"
+  # Optional hooks (perftrace, ebpfstats): act right around the sampler, so the
+  # window itself is unchanged for mechanisms that define none.
+  declare -F mech_window_open >/dev/null && mech_window_open "$b"
   stage "$id measure"; sample_start "$b"; RUN_SAMPLING=1
   t0=$(date +%s.%N)
   wl_measure "$rate" "$b"
   t1=$(date +%s.%N)
   sample_stop "$b"; RUN_SAMPLING=0
+  declare -F mech_window_close >/dev/null && mech_window_close "$b"
   u1=$(cgroup_usec "$(cat "$b/cgroup_path")")
   net_snap > "$b/net_after.txt"
   power_end "$b"

@@ -478,6 +478,66 @@ read -r NPASS NFAIL < "$T/pcount" 2>/dev/null || bad "progress block aborted (no
 )
 read -r NPASS NFAIL < "$T/hcount" 2>/dev/null || bad "hook block aborted (no count file)"
 
+# --- optional mechanism hooks (mech_csv_columns, mech_window_open/close, BPF_STATS_ENABLED) ---
+(
+  sd="$T/mech_hook"; mkdir -p "$sd/a" "$sd/b"
+  # (b) absent: header and schema are exactly the shared ones
+  unset -f mech_csv_columns
+  _csv_cols
+  [[ "${CSV_COLS[*]}" == "${CSV_COLUMNS[*]}" ]] && ok || bad "no mech_csv_columns hook changed the columns"
+  _schema_freeze "$sd/a" perf
+  grep -q mechanism_column_units "$sd/a/schema.json" && bad "schema has mech units without the hook" || ok
+  # (a) present: columns come after the workload's own; units land in schema.json
+  wl_csv_columns() { echo 'x_ms:X_MS:ms'; }
+  mech_csv_columns() { printf '%s\n' 'bpf_run_ns:BPF_RUN_NS:ns' 'bpf_run_cnt:BPF_RUN_CNT:runs'; }
+  _csv_cols
+  [[ "${CSV_COLS[*]: -3}" == "x_ms:wlcol:X_MS bpf_run_ns:mechcol:BPF_RUN_NS bpf_run_cnt:mechcol:BPF_RUN_CNT" ]] && ok || bad "mech_csv_columns order: ${CSV_COLS[*]: -3}"
+  _schema_freeze "$sd/b" perf
+  grep -qxF '  "mechanism_column_units": {"bpf_run_ns": "ns", "bpf_run_cnt": "runs"},' "$sd/b/schema.json" && ok || bad "schema lacks mechanism_column_units"
+  grep -q '"bpf_run_cnt"\]$' "$sd/b/schema.json" && ok || bad "schema columns lack mech columns"
+  mech_csv_columns() { echo 'p99_ms:P99_MS:ms'; }; t_die "mech hook: clashes with a shared column" _csv_cols
+  mech_csv_columns() { echo 'Bad:X:ns'; };         t_die "mech hook: bad name" _csv_cols
+  unset -f mech_csv_columns wl_csv_columns
+  t_eq "mechcol reads mech.meta" mech.meta "$(_col_file mechcol)"
+  unset -f mech_csv_columns
+  echo "$NPASS $NFAIL" > "$T/mcount"
+)
+read -r NPASS NFAIL < "$T/mcount" 2>/dev/null || bad "mech hook block aborted (no count file)"
+
+(
+  # (c) mech_window_open runs before the sampler starts, mech_window_close after it stops
+  source "$LAPTOP_ROOT/common/run_one.sh"
+  order="$T/win_order"; : > "$order"; rd="$T/win_rd"; mkdir -p "$rd"
+  run_id() { echo wtest; }; level_rate() { echo 1000; }; log() { :; }; stage() { :; }
+  power_gate() { :; }; cooldown_wait() { :; }; wl_start() { :; }; wl_ramp() { :; }
+  wl_measure() { :; }; wl_stop() { :; }; wl_parse() { :; }; power_end() { :; }
+  cgroup_usec() { echo 0; }; net_snap() { :; }; net_delta() { echo 0; }; calc() { echo 1; }
+  mech_attach() { :; }; mech_detach() { :; }; mech_stats() { :; }; mech_sanity() { :; }
+  sample_start() { echo sample_start >> "$order"; }; sample_stop() { echo sample_stop >> "$order"; }
+  # run_one reads $b/cgroup_path, which wl_start creates in real runs
+  wl_start() { echo /x > "$1/cgroup_path"; }
+  run_one nginx perf narrow 1 1 A1 "$rd" >/dev/null 2>&1; r1=$?
+  t_eq "run_one without hooks: no hook output" "sample_start sample_stop" "$(tr '\n' ' ' < "$order" | sed 's/ $//')"
+  mech_window_open() { echo window_open >> "$order"; }; mech_window_close() { echo window_close >> "$order"; }
+  : > "$order"; rm -rf "$rd/raw"
+  run_one nginx perf narrow 1 1 A1 "$rd" >/dev/null 2>&1
+  t_eq "window hooks bracket the sampler" "window_open sample_start sample_stop window_close" "$(tr '\n' ' ' < "$order" | sed 's/ $//')"
+  echo "$NPASS $NFAIL" > "$T/wcount"
+)
+read -r NPASS NFAIL < "$T/wcount" 2>/dev/null || bad "window hook block aborted (no count file)"
+
+(
+  # (d) BPF_STATS_ENABLED: default 0, 1 when set; written through sysw
+  source "$LAPTOP_ROOT/common/host.sh"
+  sysw() { echo "$1=$2" >> "$T/sysw.log"; }
+  : > "$T/sysw.log"; unset BPF_STATS_ENABLED; host_set_bpf_stats
+  t_eq "bpf_stats default" "/proc/sys/kernel/bpf_stats_enabled=0" "$(cat "$T/sysw.log")"
+  : > "$T/sysw.log"; BPF_STATS_ENABLED=1 host_set_bpf_stats
+  t_eq "bpf_stats enabled" "/proc/sys/kernel/bpf_stats_enabled=1" "$(cat "$T/sysw.log")"
+  echo "$NPASS $NFAIL" > "$T/bcount"
+)
+read -r NPASS NFAIL < "$T/bcount" 2>/dev/null || bad "bpf_stats block aborted (no count file)"
+
 # --- nginx x collector plugin (its own file; runs standalone too) ---
 source "$LAPTOP_ROOT/nginx-wrk2/collector/tests/test_mech.sh"
 

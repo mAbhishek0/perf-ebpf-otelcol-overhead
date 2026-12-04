@@ -97,6 +97,14 @@ online_cpufreq() {
   done
 }
 
+# kernel.bpf_stats_enabled: 0 by default (it charges per BPF program run, and an
+# A-B-A baseline attaches none, so it cannot be symmetrised). The ebpfstats
+# mechanism sets BPF_STATS_ENABLED=1 for its own matrix. host_save_prior saves
+# the original value and host_revert restores it either way.
+host_set_bpf_stats() {
+  sysw /proc/sys/kernel/bpf_stats_enabled "${BPF_STATS_ENABLED:-0}" || die "cannot set bpf_stats_enabled=${BPF_STATS_ENABLED:-0}"
+}
+
 host_setup() {
   stage "host setup"
   host_save_prior
@@ -149,7 +157,7 @@ host_setup() {
   # Rate FIRST: the kernel rejects max_sample_rate writes while the percent is 0.
   sysw /proc/sys/kernel/perf_event_max_sample_rate "$PERF_MAX_SAMPLE_RATE" || die "cannot pin perf_event_max_sample_rate"
   sysw /proc/sys/kernel/perf_cpu_time_max_percent 0 || die "cannot disable perf_cpu_time_max_percent"
-  sysw /proc/sys/kernel/bpf_stats_enabled 0 || die "cannot set bpf_stats_enabled=0"
+  host_set_bpf_stats
 
   # 5. OS onto OS_CPUS: slices and IRQs. The harness and containers live in
   #    BENCH_SLICE, which stays unrestricted (run_workload.sh re-execs into it).
