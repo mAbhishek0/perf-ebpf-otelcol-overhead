@@ -13,7 +13,14 @@ All results, scripts and documents here feed a paper the user will submit for pe
 - **Consistent and citable.** One term per concept across all docs; units on every number; cite the original paper/DOI, never a markdown conversion or a blog post.
 - **Clean history.** Commit messages describe the change precisely; nothing gets quietly rewritten — superseded results get a correction next to them.
 
-## State (2026-12-04, end of session) — read this first
+## State (2026-12-05) — read this first
+
+**Update 2026-12-05 (README timeline 100): perftrace block 1 is archived and must run again on kernel 7.0.0-43.**
+- **What happened.** A `full-upgrade` on 2026-11-20 had installed kernel 7.0.0-44. On it, the untraced baselines of nginx and redis are faster than November's on 7.0.0-43 (nginx p99 22 to 47 % lower, redis CPU 22 to 25 % lower; fio unchanged; `analysis/kernel_baseline_shift.py`). redis wide E2 then failed drift on all 3 tries, and the chain stopped at 04:11. F2 would have compared two kernels.
+- **Done on the laptop.** GRUB boots 7.0.0-43 by default; the four `-hwe-26.04` kernel meta-packages are on hold; the -43 packages are marked manual. Checked after a reboot: `uname -r` is 7.0.0-43-generic, perf 7.0.14, BTF present.
+- **Next on the laptop (user).** (1) Move `<wl>/perftrace/results/` to `<wl>/perftrace/results-kernel44-20261205/` for all three workloads, commit and push (pull first). (2) `git pull --rebase`, `sudo bash install_build.sh`, then the full check chain below (about 30–35 min). (3) If every check passes, perftrace block 1 again that night, with the same chain command as on 2026-12-04.
+- **Next here.** Read the new check logs. Every later night must show `KERNEL='7.0.0-43-generic'` in its provenance file; check that before trusting any new data.
+- The rest of this section (below) is the 2026-12-04 state. Its perftrace block 1 run is the archived one.
 
 **Revision in progress (README timelines 95–98; plan [docs/plans/2026-12-04-revision-implementation.md](docs/plans/2026-12-04-revision-implementation.md); pre-registration [docs/plans/2026-12-04-preregistration.md](docs/plans/2026-12-04-preregistration.md); progress ledger `.superpowers/sdd/progress.md`).**
 - **Done here, reviewed and pushed:**
@@ -192,6 +199,7 @@ All results, scripts and documents here feed a paper the user will submit for pe
 
 ## Machine gotchas
 
+- **The kernel is frozen at 7.0.0-43 (2026-12-05, README timeline 100).** All November data ran on it, and 7.0.0-44 shifted the nginx and redis baselines. GRUB defaults to it, and the `-hwe-26.04` kernel meta-packages are on hold. Do not remove the holds, run `full-upgrade` or boot another kernel until all data are in. Check `KERNEL` in every new provenance file.
 - `systemd-detect-virt` prints `none` and exits 1 on bare metal — never `|| echo none` it.
 - `stat -f` reports ext4 as `ext2/ext3`; use `findmnt -no FSTYPE`.
 - Under `set -o pipefail`, `cmd | grep -q` fails when `cmd` exits non-zero even if grep matches (wrk2 prints usage with exit 1). Capture into a variable first.
