@@ -1,0 +1,49 @@
+07:25:56 [bpftrace-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+07:25:56 [bpftrace-check|preflight] preflight
+07:25:56 [bpftrace-check|preflight]   [ok]   on AC power
+07:25:56 [bpftrace-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+07:25:56 [bpftrace-check|preflight]   [ok]   TLP not active
+07:25:56 [bpftrace-check|preflight]   [ok]   unattended-upgrades not active
+07:25:56 [bpftrace-check|preflight]   [ok]   no noisy processes
+07:25:56 [bpftrace-check|preflight]   [ok]   no graphical session
+07:25:56 [bpftrace-check|preflight]   [ok]   package 37 °C
+07:25:56 [bpftrace-check|preflight]   [ok]   47956 MB free
+07:25:56 [bpftrace-check|preflight]   [ok]   BPF JIT on
+07:25:56 [bpftrace-check|preflight]   [ok]   docker reachable
+07:25:56 [bpftrace-check|preflight]   [ok]   memtier: memtier_benchmark v=2.5.2 sha=f3ff1793:0 bits=64 libevent=2.1.12-stable openssl=OpenSSL 3.5.5 27 Jan 2026 prometheus=yes
+07:25:56 [bpftrace-check|preflight]   [ok]   redis:7.4 id matches
+07:25:56 [bpftrace-check|preflight]   [ok]   port 6379 free
+07:25:56 [bpftrace-check|preflight]   [ok]   redis-cli present
+07:25:56 [bpftrace-check|preflight]   [ok]   /usr/bin/python3 for memtier_parse.py
+07:25:56 [bpftrace-check|preflight]   [ok]   no leftover bench-redis
+07:25:56 [bpftrace-check|preflight]   [ok]   memtier 1 threads x 50 clients
+07:25:56 [bpftrace-check|preflight]   [ok]   every ladder / pilot / capacity rate is a multiple of 2500 req/s (R6)
+07:25:57 [bpftrace-check|preflight]   [ok]   bpftrace: bpftrace v0.25.0, program accessor args.id (dry-run compile)
+07:25:57 [bpftrace-check|preflight]   [ok]   tracepoint raw_syscalls
+07:25:57 [bpftrace-check|preflight]   [ok]   script template present
+07:25:57 [bpftrace-check|preflight] preflight passed
+07:25:57 [bpftrace-check|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+07:25:58 [bpftrace-check|host setup] clock floor requested at 2900000 kHz
+07:25:58 [bpftrace-check|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+07:25:58 [bpftrace-check|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+07:26:02 [bpftrace-check|host setup] clock under load: 2894454 kHz (ok)
+07:26:02 [bpftrace-check|host setup] host configured
+07:26:02 [bpftrace-check|host setup] === bpftrace wide E1 (2500) ===
+07:26:29 [bpftrace-check|wide E1 attach] attach took 0.51 s
+07:27:03 [bpftrace-check|wide E1 detach] wide E1: events 157509, lost 0, output 3793409 bytes
+07:27:03 [bpftrace-check|wide E1 detach] === bpftrace wide E4 (20000) ===
+07:27:31 [bpftrace-check|wide E4 attach] attach took 0.51 s
+/home/ab/Downloads/perf-ebpf-otelcol-overhead/common/lib.sh: line 235: echo: write error: Broken pipe
+07:28:05 [bpftrace-check|wide E4 detach] wide E4: events 1240129, lost 0, output 29841528 bytes
+# bpftrace check redis 20261205-072550  kernel 7.0.0-43-generic  bpftrace v0.25.0
+# wide scope only; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate       events      lost  drop_rate lost_stderr  lost_gap  attach_s  detach_s    out_bytes notes
+wide   E1     2500       157509         0   0.000000           0         0      0.51      0.44      3793409 none
+wide   E4    20000      1240129         0   0.000000           0         0      0.51      0.44     29841528 none
+# events: event lines written; lost = the larger of lost_stderr and lost_gap (the gap contains the stderr losses)
+# lost_stderr: 'Lost N events' on bpftrace's stderr; lost_gap: max(0, @n - lines)
+# attach_s: launch to ready marker (compare with the warm-up and fio's 2.0 s gate)
+# detach_s: SIGTERM to group gone; out_bytes: output file size before it is deleted
+07:28:06 [bpftrace-check|host revert] host reverted
+07:28:08 [bpftrace-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+07:28:08 [bpftrace-check|restore services] done — summary in /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/bpftrace-check_redis_20261205-072550.txt

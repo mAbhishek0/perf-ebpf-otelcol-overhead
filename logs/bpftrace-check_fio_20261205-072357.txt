@@ -1,0 +1,9 @@
+# bpftrace check fio 20261205-072357  kernel 7.0.0-43-generic  bpftrace v0.25.0
+# wide scope only; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate       events      lost  drop_rate lost_stderr  lost_gap  attach_s  detach_s    out_bytes notes
+wide   E1     4500       428007         0   0.000000           0         0      0.50      0.44     11107751 none
+wide   E4    36000      2242715         0   0.000000           0         0      0.51      0.44     58287307 none
+# events: event lines written; lost = the larger of lost_stderr and lost_gap (the gap contains the stderr losses)
+# lost_stderr: 'Lost N events' on bpftrace's stderr; lost_gap: max(0, @n - lines)
+# attach_s: launch to ready marker (compare with the warm-up and fio's 2.0 s gate)
+# detach_s: SIGTERM to group gone; out_bytes: output file size before it is deleted

@@ -1,0 +1,54 @@
+07:17:40 [ebpfstats-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+07:17:40 [ebpfstats-check|preflight] preflight
+07:17:40 [ebpfstats-check|preflight]   [ok]   on AC power
+07:17:40 [ebpfstats-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+07:17:40 [ebpfstats-check|preflight]   [ok]   TLP not active
+07:17:40 [ebpfstats-check|preflight]   [ok]   unattended-upgrades not active
+07:17:40 [ebpfstats-check|preflight]   [ok]   no noisy processes
+07:17:40 [ebpfstats-check|preflight]   [ok]   no graphical session
+07:17:40 [ebpfstats-check|preflight]   [ok]   package 38 °C
+07:17:40 [ebpfstats-check|preflight]   [ok]   47966 MB free
+07:17:40 [ebpfstats-check|preflight]   [ok]   BPF JIT on
+07:17:40 [ebpfstats-check|preflight]   [ok]   docker reachable
+07:17:40 [ebpfstats-check|preflight]   [ok]   memtier: memtier_benchmark v=2.5.2 sha=f3ff1793:0 bits=64 libevent=2.1.12-stable openssl=OpenSSL 3.5.5 27 Jan 2026 prometheus=yes
+07:17:40 [ebpfstats-check|preflight]   [ok]   redis:7.4 id matches
+07:17:40 [ebpfstats-check|preflight]   [ok]   port 6379 free
+07:17:40 [ebpfstats-check|preflight]   [ok]   redis-cli present
+07:17:40 [ebpfstats-check|preflight]   [ok]   /usr/bin/python3 for memtier_parse.py
+07:17:40 [ebpfstats-check|preflight]   [ok]   no leftover bench-redis
+07:17:40 [ebpfstats-check|preflight]   [ok]   memtier 1 threads x 50 clients
+07:17:40 [ebpfstats-check|preflight]   [ok]   every ladder / pilot / capacity rate is a multiple of 2500 req/s (R6)
+07:17:40 [ebpfstats-check|preflight]   [ok]   BCC python bindings (0.35.0)
+07:17:41 [ebpfstats-check|preflight]   [ok]   uprobe target call: FUNC at 0x00000000000a5290 size 2136 in redis:7.4
+07:17:41 [ebpfstats-check|preflight]   [ok]   tracepoint raw_syscalls
+07:17:41 [ebpfstats-check|preflight]   [ok]   bpf_jit_enable=1
+07:17:41 [ebpfstats-check|preflight]   [ok]   bpf_jit_harden=0
+07:17:41 [ebpfstats-check|preflight]   [ok]   tracer sources present (redis_probes.c)
+07:17:41 [ebpfstats-check|preflight] preflight passed
+07:17:41 [ebpfstats-check|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+07:17:42 [ebpfstats-check|host setup] clock floor requested at 2900000 kHz
+07:17:42 [ebpfstats-check|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+07:17:42 [ebpfstats-check|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+07:17:46 [ebpfstats-check|host setup] clock under load: 2894467 kHz (ok)
+07:17:46 [ebpfstats-check|host setup] host configured
+07:17:46 [ebpfstats-check|host setup] === ebpfstats narrow E1 (2500) ===
+07:18:47 [ebpfstats-check|narrow E1 detach] narrow E1: events 75052, lost 0, bpf run_time_ns 245300888
+07:18:47 [ebpfstats-check|narrow E1 detach] === ebpfstats wide E1 (2500) ===
+07:19:48 [ebpfstats-check|wide E1 detach] wide E1: events 157358, lost 0, bpf run_time_ns 675806310
+07:19:48 [ebpfstats-check|wide E1 detach] === ebpfstats narrow E4 (20000) ===
+07:20:49 [ebpfstats-check|narrow E4 detach] narrow E4: events 600052, lost 0, bpf run_time_ns 1429779516
+07:20:49 [ebpfstats-check|narrow E4 detach] === ebpfstats wide E4 (20000) ===
+07:21:51 [ebpfstats-check|wide E4 detach] wide E4: events 1227632, lost 0, bpf run_time_ns 3841112644
+# ebpfstats check redis 20261205-071734  kernel 7.0.0-43-generic
+# narrow and wide; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate     events      lost  bpf_run_time_ns    bpf_run_cnt inkernel_cores  stats notes
+narrow E1     2500      75052         0        245300888          75051       0.0079      1 none
+wide   E1     2500     157358         0        675806310        2067569       0.0218      1 none
+narrow E4    20000     600052         0       1429779516         600051       0.0461      1 none
+wide   E4    20000    1227632         0       3841112644       13600179       0.1237      1 none
+# events/lost: records delivered/dropped; bpf_run_time_ns, bpf_run_cnt: summed over the tracer's BPF programs, window open to close
+# inkernel_cores: bpf_run_time_ns / (wl_measure wall time in ns); stats: bpf_stats_enabled read back at window open
+# in-kernel probe time only; not an unbiased overhead estimate (see nginx-wrk2/ebpfstats/docs/README.md)
+07:21:52 [ebpfstats-check|host revert] host reverted
+07:21:54 [ebpfstats-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+07:21:54 [ebpfstats-check|restore services] done — summary in /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/ebpfstats-check_redis_20261205-071734.txt

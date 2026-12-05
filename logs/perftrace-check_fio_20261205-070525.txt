@@ -1,0 +1,7 @@
+# perftrace check fio 20261205-070525  kernel 7.0.0-43-generic  perf version 7.0.14
+# wide scope only; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate     events      lost  drop_rate  perftrace_calls  detach_s notes
+wide   E1     4500     846922         0   0.000000           423578         0 none
+wide   E4    36000    4490952         0   0.000000          2246003         1 none
+# events: sum of perf trace's per-thread event counts; lost: its LOST n events
+# perftrace_calls: total of the calls column of the --summary tables; detach_s: SIGINT to exit

@@ -1,0 +1,42 @@
+07:07:21 [perftrace-check|quiesce] quiesced: stopped [fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+07:07:21 [perftrace-check|preflight] preflight
+07:07:21 [perftrace-check|preflight]   [ok]   on AC power
+07:07:21 [perftrace-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+07:07:21 [perftrace-check|preflight]   [ok]   TLP not active
+07:07:21 [perftrace-check|preflight]   [ok]   unattended-upgrades not active
+07:07:21 [perftrace-check|preflight]   [ok]   no noisy processes
+07:07:21 [perftrace-check|preflight]   [ok]   no graphical session
+07:07:21 [perftrace-check|preflight]   [ok]   package 39 °C
+07:07:21 [perftrace-check|preflight]   [ok]   47967 MB free
+07:07:21 [perftrace-check|preflight]   [ok]   BPF JIT on
+07:07:21 [perftrace-check|preflight]   [ok]   docker reachable
+07:07:21 [perftrace-check|preflight]   [ok]   memtier: memtier_benchmark v=2.5.2 sha=f3ff1793:0 bits=64 libevent=2.1.12-stable openssl=OpenSSL 3.5.5 27 Jan 2026 prometheus=yes
+07:07:21 [perftrace-check|preflight]   [ok]   redis:7.4 id matches
+07:07:21 [perftrace-check|preflight]   [ok]   port 6379 free
+07:07:21 [perftrace-check|preflight]   [ok]   redis-cli present
+07:07:21 [perftrace-check|preflight]   [ok]   /usr/bin/python3 for memtier_parse.py
+07:07:21 [perftrace-check|preflight]   [ok]   no leftover bench-redis
+07:07:21 [perftrace-check|preflight]   [ok]   memtier 1 threads x 50 clients
+07:07:21 [perftrace-check|preflight]   [ok]   every ladder / pilot / capacity rate is a multiple of 2500 req/s (R6)
+07:07:21 [perftrace-check|preflight]   [ok]   perf version 7.0.14
+07:07:21 [perftrace-check|preflight] preflight passed
+07:07:22 [perftrace-check|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+07:07:22 [perftrace-check|host setup] clock floor requested at 2900000 kHz
+07:07:22 [perftrace-check|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+07:07:23 [perftrace-check|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+07:07:27 [perftrace-check|host setup] clock under load: 2894448 kHz (ok)
+07:07:27 [perftrace-check|host setup] host configured
+07:07:27 [perftrace-check|host setup] === perftrace wide E1 (2500) ===
+07:08:28 [perftrace-check|wide E1 detach] wide E1: events 312945, lost 0, calls 156486
+07:08:28 [perftrace-check|wide E1 detach] === perftrace wide E4 (20000) ===
+07:09:29 [perftrace-check|wide E4 detach] wide E4: events 2440738, lost 0, calls 1220432
+# perftrace check redis 20261205-070716  kernel 7.0.0-43-generic  perf version 7.0.14
+# wide scope only; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate     events      lost  drop_rate  perftrace_calls  detach_s notes
+wide   E1     2500     312945         0   0.000000           156486         1 none
+wide   E4    20000    2440738         0   0.000000          1220432         1 none
+# events: sum of perf trace's per-thread event counts; lost: its LOST n events
+# perftrace_calls: total of the calls column of the --summary tables; detach_s: SIGINT to exit
+07:09:31 [perftrace-check|host revert] host reverted
+07:09:32 [perftrace-check|restore services] restored services: fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+07:09:32 [perftrace-check|restore services] done — summary in /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/perftrace-check_redis_20261205-070716.txt

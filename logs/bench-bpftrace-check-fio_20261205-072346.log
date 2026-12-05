@@ -1,0 +1,51 @@
+07:24:02 [bpftrace-check|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+07:24:02 [bpftrace-check|preflight] preflight
+07:24:02 [bpftrace-check|preflight]   [ok]   on AC power
+07:24:02 [bpftrace-check|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+07:24:02 [bpftrace-check|preflight]   [ok]   TLP not active
+07:24:02 [bpftrace-check|preflight]   [ok]   unattended-upgrades not active
+07:24:02 [bpftrace-check|preflight]   [ok]   no noisy processes
+07:24:02 [bpftrace-check|preflight]   [ok]   no graphical session
+07:24:02 [bpftrace-check|preflight]   [ok]   package 38 °C
+07:24:02 [bpftrace-check|preflight]   [ok]   47956 MB free
+07:24:02 [bpftrace-check|preflight]   [ok]   BPF JIT on
+07:24:02 [bpftrace-check|preflight]   [ok]   docker reachable
+07:24:02 [bpftrace-check|preflight]   [ok]   fio-3.41
+07:24:02 [bpftrace-check|preflight]   [ok]   fio engine libaio
+07:24:02 [bpftrace-check|preflight]   [ok]   data file /var/tmp/bench-fio/fio.dat (17179869184 bytes, prepared 2026-11-09T21:41:06+05:30)
+07:24:02 [bpftrace-check|preflight]   [ok]   fio target on nvme0n1
+07:24:02 [bpftrace-check|preflight]   [ok]   nvme0n1 non-rotational
+07:24:02 [bpftrace-check|preflight]   [ok]   nvme0n1 temperature 26.9 °C (/sys/block/nvme0n1/device/hwmon3/temp1_input)
+07:24:02 [bpftrace-check|preflight]   [ok]   nvme0n1 scheduler none
+07:24:02 [bpftrace-check|preflight]   [ok]   no fio running
+07:24:02 [bpftrace-check|preflight]   [ok]   /usr/bin/python3 for fio_parse.py
+07:24:02 [bpftrace-check|preflight]   [ok]   fio 4 jobs x iodepth 32
+07:24:02 [bpftrace-check|preflight]   [ok]   every ladder / pilot / capacity rate divides by 4 jobs
+07:24:03 [bpftrace-check|preflight]   [ok]   bpftrace: bpftrace v0.25.0, program accessor args.id (dry-run compile)
+07:24:03 [bpftrace-check|preflight]   [ok]   tracepoint raw_syscalls
+07:24:03 [bpftrace-check|preflight]   [ok]   script template present
+07:24:03 [bpftrace-check|preflight] preflight passed
+07:24:03 [bpftrace-check|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+07:24:04 [bpftrace-check|host setup] clock floor requested at 2900000 kHz
+07:24:04 [bpftrace-check|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+07:24:04 [bpftrace-check|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+07:24:08 [bpftrace-check|host setup] clock under load: 2894466 kHz (ok)
+07:24:08 [bpftrace-check|host setup] host configured
+07:24:08 [bpftrace-check|host setup] === bpftrace wide E1 (4500) ===
+07:24:19 [bpftrace-check|wide E1 attach] attach took 0.50 s
+07:24:51 [bpftrace-check|wide E1 detach] wide E1: events 428007, lost 0, output 11107751 bytes
+07:24:51 [bpftrace-check|wide E1 detach] === bpftrace wide E4 (36000) ===
+07:25:03 [bpftrace-check|wide E4 attach] attach took 0.51 s
+07:25:36 [bpftrace-check|wide E4 detach] wide E4: events 2242715, lost 0, output 58287307 bytes
+# bpftrace check fio 20261205-072357  kernel 7.0.0-43-generic  bpftrace v0.25.0
+# wide scope only; 10s ramp + 30s load per row; not a measurement
+scope  lvl    rate       events      lost  drop_rate lost_stderr  lost_gap  attach_s  detach_s    out_bytes notes
+wide   E1     4500       428007         0   0.000000           0         0      0.50      0.44     11107751 none
+wide   E4    36000      2242715         0   0.000000           0         0      0.51      0.44     58287307 none
+# events: event lines written; lost = the larger of lost_stderr and lost_gap (the gap contains the stderr losses)
+# lost_stderr: 'Lost N events' on bpftrace's stderr; lost_gap: max(0, @n - lines)
+# attach_s: launch to ready marker (compare with the warm-up and fio's 2.0 s gate)
+# detach_s: SIGTERM to group gone; out_bytes: output file size before it is deleted
+07:25:38 [bpftrace-check|host revert] host reverted
+07:25:39 [bpftrace-check|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+07:25:39 [bpftrace-check|restore services] done — summary in /home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/bpftrace-check_fio_20261205-072357.txt
