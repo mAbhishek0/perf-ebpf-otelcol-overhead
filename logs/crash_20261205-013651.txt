@@ -1,0 +1,295 @@
+CRASH REPORT  2026-12-05T04:11:18+05:30  exit=1  stage=L_redis_perftrace_wide_E2_try3_A2 stop+parse  unit=bench-redis
+run in flight: /home/ab/Downloads/perf-ebpf-otelcol-overhead/redis-memtier/perftrace/results/raw/L_redis_perftrace_wide_E2_try3_A2 (active=0)
+
+##### errors in order — "die" lines and the last entries are the cause; ERR lines can include failures a caller then handled
+01:36:57 rc=1 stage=host setup cmd=[[ -w $d/pwm${n}_enable ]] stack=_fan_enable_state@host.sh:66 host_save_prior@host.sh:26 host_setup@host.sh:110 main@run_workload.sh:132 
+03:08:48 rc=1 stage=L_redis_perftrace_wide_E2_try1_B3 measure cmd=date +%s.%N stack=_sample_loop@sample.sh:85 sample_start@sample.sh:127 run_one@run_one.sh:45 _br_run@bracket.sh:28 bracket@bracket.sh:61 main@run_workload.sh:162 
+04:11:18 die stage=L_redis_perftrace_wide_E2_try3_A2 stop+parse: cell L_redis_perftrace_wide_E2 failed drift on all 3 tries (in bracket)
+
+##### tail -n 50 '/home/ab/Downloads/perf-ebpf-otelcol-overhead/logs/bench-redis_20261205-013641.log'
+03:08:49 [run|L_redis_perftrace_wide_E2_try1_B3 stop+parse] run L_redis_perftrace_wide_E2_try1_B4 (rate 5000, traced=1)
+03:08:49 [run|L_redis_perftrace_wide_E2_try1_B4 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:11:39 [run|L_redis_perftrace_wide_E2_try1_B4 stop+parse] run L_redis_perftrace_wide_E2_try1_B5 (rate 5000, traced=1)
+03:11:39 [run|L_redis_perftrace_wide_E2_try1_B5 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:14:30 [run|L_redis_perftrace_wide_E2_try1_B5 stop+parse] run L_redis_perftrace_wide_E2_try1_B6 (rate 5000, traced=1)
+03:14:30 [run|L_redis_perftrace_wide_E2_try1_B6 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:17:21 [run|L_redis_perftrace_wide_E2_try1_B6 stop+parse] run L_redis_perftrace_wide_E2_try1_A2 (rate 5000, traced=0)
+03:17:21 [run|L_redis_perftrace_wide_E2_try1_A2 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:20:11 [run|L_redis_perftrace_wide_E2_try1_A2 stop+parse] WARN: cell L_redis_perftrace_wide_E2 try 1: drift p99 5.1969% (limit 5.0000%, B spread 0.9880%) cpu 0.3822% (limit 5.0000%) — rerunning bracket
+03:20:11 [run|L_redis_perftrace_wide_E2_try1_A2 stop+parse] === cell L_redis_perftrace_wide_E2 try 2 ===
+03:20:11 [run|L_redis_perftrace_wide_E2_try1_A2 stop+parse] run L_redis_perftrace_wide_E2_try2_W1 (rate 5000, traced=0)
+03:20:11 [run|L_redis_perftrace_wide_E2_try2_W1 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:23:01 [run|L_redis_perftrace_wide_E2_try2_W1 stop+parse] run L_redis_perftrace_wide_E2_try2_A1 (rate 5000, traced=0)
+03:23:01 [run|L_redis_perftrace_wide_E2_try2_A1 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:25:51 [run|L_redis_perftrace_wide_E2_try2_A1 stop+parse] run L_redis_perftrace_wide_E2_try2_B1 (rate 5000, traced=1)
+03:25:51 [run|L_redis_perftrace_wide_E2_try2_B1 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:28:42 [run|L_redis_perftrace_wide_E2_try2_B1 stop+parse] run L_redis_perftrace_wide_E2_try2_B2 (rate 5000, traced=1)
+03:28:42 [run|L_redis_perftrace_wide_E2_try2_B2 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:31:32 [run|L_redis_perftrace_wide_E2_try2_B2 stop+parse] run L_redis_perftrace_wide_E2_try2_B3 (rate 5000, traced=1)
+03:31:33 [run|L_redis_perftrace_wide_E2_try2_B3 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:34:23 [run|L_redis_perftrace_wide_E2_try2_B3 stop+parse] run L_redis_perftrace_wide_E2_try2_B4 (rate 5000, traced=1)
+03:34:23 [run|L_redis_perftrace_wide_E2_try2_B4 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:37:14 [run|L_redis_perftrace_wide_E2_try2_B4 stop+parse] run L_redis_perftrace_wide_E2_try2_B5 (rate 5000, traced=1)
+03:37:14 [run|L_redis_perftrace_wide_E2_try2_B5 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:40:04 [run|L_redis_perftrace_wide_E2_try2_B5 stop+parse] run L_redis_perftrace_wide_E2_try2_B6 (rate 5000, traced=1)
+03:40:04 [run|L_redis_perftrace_wide_E2_try2_B6 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:42:55 [run|L_redis_perftrace_wide_E2_try2_B6 stop+parse] run L_redis_perftrace_wide_E2_try2_A2 (rate 5000, traced=0)
+03:42:55 [run|L_redis_perftrace_wide_E2_try2_A2 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:45:45 [run|L_redis_perftrace_wide_E2_try2_A2 stop+parse] WARN: cell L_redis_perftrace_wide_E2 try 2: drift p99 11.2258% (limit 5.0000%, B spread 1.9662%) cpu 0.1954% (limit 5.0000%) — rerunning bracket
+03:45:45 [run|L_redis_perftrace_wide_E2_try2_A2 stop+parse] === cell L_redis_perftrace_wide_E2 try 3 ===
+03:45:45 [run|L_redis_perftrace_wide_E2_try2_A2 stop+parse] run L_redis_perftrace_wide_E2_try3_W1 (rate 5000, traced=0)
+03:45:45 [run|L_redis_perftrace_wide_E2_try3_W1 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:48:35 [run|L_redis_perftrace_wide_E2_try3_W1 stop+parse] run L_redis_perftrace_wide_E2_try3_A1 (rate 5000, traced=0)
+03:48:35 [run|L_redis_perftrace_wide_E2_try3_A1 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:51:25 [run|L_redis_perftrace_wide_E2_try3_A1 stop+parse] run L_redis_perftrace_wide_E2_try3_B1 (rate 5000, traced=1)
+03:51:25 [run|L_redis_perftrace_wide_E2_try3_B1 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:54:15 [run|L_redis_perftrace_wide_E2_try3_B1 stop+parse] run L_redis_perftrace_wide_E2_try3_B2 (rate 5000, traced=1)
+03:54:16 [run|L_redis_perftrace_wide_E2_try3_B2 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:57:06 [run|L_redis_perftrace_wide_E2_try3_B2 stop+parse] run L_redis_perftrace_wide_E2_try3_B3 (rate 5000, traced=1)
+03:57:06 [run|L_redis_perftrace_wide_E2_try3_B3 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+03:59:57 [run|L_redis_perftrace_wide_E2_try3_B3 stop+parse] run L_redis_perftrace_wide_E2_try3_B4 (rate 5000, traced=1)
+03:59:57 [run|L_redis_perftrace_wide_E2_try3_B4 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+04:02:47 [run|L_redis_perftrace_wide_E2_try3_B4 stop+parse] run L_redis_perftrace_wide_E2_try3_B5 (rate 5000, traced=1)
+04:02:47 [run|L_redis_perftrace_wide_E2_try3_B5 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+04:05:38 [run|L_redis_perftrace_wide_E2_try3_B5 stop+parse] run L_redis_perftrace_wide_E2_try3_B6 (rate 5000, traced=1)
+04:05:38 [run|L_redis_perftrace_wide_E2_try3_B6 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+04:08:28 [run|L_redis_perftrace_wide_E2_try3_B6 stop+parse] run L_redis_perftrace_wide_E2_try3_A2 (rate 5000, traced=0)
+04:08:28 [run|L_redis_perftrace_wide_E2_try3_A2 cooldown] cooldown 0s -> start at 35 C (limit 41 C, idle 36 C)
+04:11:18 [run|L_redis_perftrace_wide_E2_try3_A2 stop+parse] WARN: cell L_redis_perftrace_wide_E2 try 3: drift p99 8.0527% (limit 5.0000%, B spread 0.4903%) cpu 0.8342% (limit 5.0000%) — rerunning bracket
+04:11:18 [run|L_redis_perftrace_wide_E2_try3_A2 stop+parse] FAIL: cell L_redis_perftrace_wide_E2 failed drift on all 3 tries
+
+##### docker ps -a
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+
+##### docker logs --tail 100 bench-nginx
+Error response from daemon: No such container: bench-nginx
+
+##### docker logs --tail 100 bench-redis
+Error response from daemon: No such container: bench-redis
+
+##### dmesg -T | tail -n 60
+[Fri Dec  4 23:58:37 2026] audit: type=1400 audit(1796408916.790:871): apparmor="DENIED" operation="mount" class="mount" info="failed mntpnt match" error=-13 profile="fusermount3" name="/" pid=337459 comm="fusermount3" flags="rw, rprivate"
+[Fri Dec  4 23:58:37 2026] rfkill: input handler enabled
+[Fri Dec  4 23:58:41 2026] smpboot: CPU 1 is now offline
+[Fri Dec  4 23:58:41 2026] smpboot: CPU 3 is now offline
+[Fri Dec  4 23:58:41 2026] smpboot: CPU 5 is now offline
+[Fri Dec  4 23:58:41 2026] smpboot: CPU 7 is now offline
+[Fri Dec  4 23:58:41 2026] smpboot: CPU 9 is now offline
+[Fri Dec  4 23:58:41 2026] smpboot: CPU 11 is now offline
+[Fri Dec  4 23:58:41 2026] smpboot: CPU 13 is now offline
+[Fri Dec  4 23:58:41 2026] smpboot: CPU 15 is now offline
+[Fri Dec  4 23:58:41 2026] Spectre V2 : Update user space SMT mitigation: STIBP off
+[Fri Dec  4 23:58:41 2026] perf: Dynamic interrupt throttling disabled, can hang your system!
+[Sat Dec  5 00:17:03 2026] audit: type=1400 audit(1796410022.105:872): apparmor="DENIED" operation="open" class="file" profile="/usr/sbin/cupsd" name="/etc/paperspecs" pid=373660 comm="cupsd" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Sat Dec  5 00:17:03 2026] audit: type=1400 audit(1796410022.111:873): apparmor="DENIED" operation="capable" class="cap" profile="/usr/sbin/cupsd" pid=373660 comm="cupsd" capability=12  capname="net_admin"
+[Sat Dec  5 01:36:09 2026] smpboot: Booting Node 0 Processor 1 APIC 0x1
+[Sat Dec  5 01:36:09 2026] LVT offset 0 assigned for vector 0x400
+[Sat Dec  5 01:36:09 2026] ACPI: FW issue: working around C-state latencies out of order
+[Sat Dec  5 01:36:09 2026] Spectre V2 : Update user space SMT mitigation: STIBP always-on
+[Sat Dec  5 01:36:09 2026] smpboot: Booting Node 0 Processor 3 APIC 0x3
+[Sat Dec  5 01:36:09 2026] ACPI: FW issue: working around C-state latencies out of order
+[Sat Dec  5 01:36:09 2026] smpboot: Booting Node 0 Processor 5 APIC 0x5
+[Sat Dec  5 01:36:09 2026] ACPI: FW issue: working around C-state latencies out of order
+[Sat Dec  5 01:36:09 2026] smpboot: Booting Node 0 Processor 7 APIC 0x7
+[Sat Dec  5 01:36:09 2026] ACPI: FW issue: working around C-state latencies out of order
+[Sat Dec  5 01:36:09 2026] smpboot: Booting Node 0 Processor 9 APIC 0x9
+[Sat Dec  5 01:36:09 2026] ACPI: FW issue: working around C-state latencies out of order
+[Sat Dec  5 01:36:09 2026] smpboot: Booting Node 0 Processor 11 APIC 0xb
+[Sat Dec  5 01:36:09 2026] ACPI: FW issue: working around C-state latencies out of order
+[Sat Dec  5 01:36:09 2026] smpboot: Booting Node 0 Processor 13 APIC 0xd
+[Sat Dec  5 01:36:09 2026] ACPI: FW issue: working around C-state latencies out of order
+[Sat Dec  5 01:36:09 2026] smpboot: Booting Node 0 Processor 15 APIC 0xf
+[Sat Dec  5 01:36:09 2026] ACPI: FW issue: working around C-state latencies out of order
+[Sat Dec  5 01:36:41 2026] loop20: detected capacity change from 0 to 8
+[Sat Dec  5 01:36:41 2026] audit: type=1400 audit(1796414800.793:874): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=560221 comm="apparmor_parser"
+[Sat Dec  5 01:36:42 2026] audit: type=1400 audit(1796414801.826:875): apparmor="AUDIT" operation="userns_create" class="namespace" info="Userns create - transitioning profile" profile="unconfined" pid=560485 comm="(ubuntu-insigh)" requested="userns_create" target="unprivileged_userns" execpath="/usr/lib/systemd/systemd-executor"
+[Sat Dec  5 01:36:42 2026] audit: type=1400 audit(1796414801.827:876): apparmor="DENIED" operation="capable" class="cap" profile="unprivileged_userns" pid=560485 comm="(ubuntu-insigh)" capability=21  capname="sys_admin"
+[Sat Dec  5 01:36:42 2026] audit: type=1400 audit(1796414801.828:877): apparmor="AUDIT" operation="userns_create" class="namespace" info="Userns create - transitioning profile" profile="unconfined" pid=560486 comm="(ubuntu-insigh)" requested="userns_create" target="unprivileged_userns" execpath="/usr/lib/systemd/systemd-executor"
+[Sat Dec  5 01:36:42 2026] audit: type=1400 audit(1796414801.828:878): apparmor="DENIED" operation="capable" class="cap" profile="unprivileged_userns" pid=560486 comm="(ubuntu-insigh)" capability=21  capname="sys_admin"
+[Sat Dec  5 01:36:42 2026] audit: type=1400 audit(1796414801.844:879): apparmor="DENIED" operation="getattr" class="file" info="Failed name lookup - disconnected path" error=-13 profile="unprivileged_userns" name="" pid=560511 comm="systemd-detect-" requested_mask="r" denied_mask="r" fsuid=60578 ouid=0
+[Sat Dec  5 01:36:43 2026] audit: type=1400 audit(1796414801.935:880): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=560588 comm="fusermount3" capability=1  capname="dac_override"
+[Sat Dec  5 01:36:43 2026] audit: type=1400 audit(1796414801.935:881): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=560588 comm="fusermount3" capability=7  capname="setuid"
+[Sat Dec  5 01:36:43 2026] audit: type=1400 audit(1796414801.935:882): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=560589 comm="fusermount3" capability=7  capname="setuid"
+[Sat Dec  5 01:36:43 2026] audit: type=1400 audit(1796414801.960:883): apparmor="DENIED" operation="open" class="file" profile="snap-update-ns.snapd-desktop-integration" name="/run/gdm3/home/gdm-greeter/" pid=560595 comm="snap-update-ns" requested_mask="r" denied_mask="r" fsuid=60578 ouid=60578
+[Sat Dec  5 01:36:46 2026] rfkill: input handler disabled
+[Sat Dec  5 01:36:56 2026] kauditd_printk_skb: 1 callbacks suppressed
+[Sat Dec  5 01:36:56 2026] audit: type=1400 audit(1796414815.010:885): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=562244 comm="fusermount3" capability=1  capname="dac_override"
+[Sat Dec  5 01:36:56 2026] audit: type=1400 audit(1796414815.010:886): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=562244 comm="fusermount3" capability=7  capname="setuid"
+[Sat Dec  5 01:36:56 2026] audit: type=1400 audit(1796414815.010:887): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=562247 comm="fusermount3" capability=7  capname="setuid"
+[Sat Dec  5 01:36:56 2026] audit: type=1400 audit(1796414815.015:888): apparmor="DENIED" operation="mount" class="mount" info="failed mntpnt match" error=-13 profile="fusermount3" name="/" pid=562248 comm="fusermount3" flags="rw, rprivate"
+[Sat Dec  5 01:36:56 2026] rfkill: input handler enabled
+[Sat Dec  5 01:36:59 2026] smpboot: CPU 1 is now offline
+[Sat Dec  5 01:36:59 2026] smpboot: CPU 3 is now offline
+[Sat Dec  5 01:36:59 2026] smpboot: CPU 5 is now offline
+[Sat Dec  5 01:36:59 2026] smpboot: CPU 7 is now offline
+[Sat Dec  5 01:36:59 2026] smpboot: CPU 9 is now offline
+[Sat Dec  5 01:36:59 2026] smpboot: CPU 11 is now offline
+[Sat Dec  5 01:36:59 2026] smpboot: CPU 13 is now offline
+[Sat Dec  5 01:36:59 2026] smpboot: CPU 15 is now offline
+[Sat Dec  5 01:36:59 2026] Spectre V2 : Update user space SMT mitigation: STIBP off
+[Sat Dec  5 01:36:59 2026] perf: Dynamic interrupt throttling disabled, can hang your system!
+
+##### cat /sys/devices/system/cpu/online; cat /sys/devices/system/cpu/smt/control; cat /sys/devices/system/cpu/cpufreq/boost
+0,2,4,6,8,10,12,14
+off
+0
+
+##### grep . /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq:2900000
+grep: /sys/devices/system/cpu/cpu1/cpufreq/scaling_cur_freq: Device or resource busy
+/sys/devices/system/cpu/cpu10/cpufreq/scaling_cur_freq:2900000
+grep: /sys/devices/system/cpu/cpu11/cpufreq/scaling_cur_freq: Device or resource busy
+/sys/devices/system/cpu/cpu12/cpufreq/scaling_cur_freq:2894338
+grep: /sys/devices/system/cpu/cpu13/cpufreq/scaling_cur_freq: Device or resource busy
+/sys/devices/system/cpu/cpu14/cpufreq/scaling_cur_freq:2894591
+grep: /sys/devices/system/cpu/cpu15/cpufreq/scaling_cur_freq: Device or resource busy
+/sys/devices/system/cpu/cpu2/cpufreq/scaling_cur_freq:2900000
+grep: /sys/devices/system/cpu/cpu3/cpufreq/scaling_cur_freq: Device or resource busy
+/sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq:2900000
+grep: /sys/devices/system/cpu/cpu5/cpufreq/scaling_cur_freq: Device or resource busy
+/sys/devices/system/cpu/cpu6/cpufreq/scaling_cur_freq:2900000
+grep: /sys/devices/system/cpu/cpu7/cpufreq/scaling_cur_freq: Device or resource busy
+/sys/devices/system/cpu/cpu8/cpufreq/scaling_cur_freq:2900000
+grep: /sys/devices/system/cpu/cpu9/cpufreq/scaling_cur_freq: Device or resource busy
+
+##### for z in /sys/class/thermal/thermal_zone*; do echo $(cat $z/type) $(cat $z/temp); done
+acpitz 34000
+
+##### ps -eo pid,ppid,psr,pcpu,stat,etime,comm | grep -E 'perf|wrk2|nginx|python|otelcol|bash|sleep' | grep -v grep
+ 141054       1   2  0.0 Ss      05:46:24 bash
+ 562179       1  14  0.0 Ss      02:34:27 bash
+ 798467    4014  14  0.0 S          19:52 sleep
+ 831214  831212  14  0.0 S          00:00 bash
+
+##### free -m; df -h '/home/ab/Downloads/perf-ebpf-otelcol-overhead'
+               total        used        free      shared  buff/cache   available
+Mem:           14887        1662        8017           2        5533       13224
+Swap:           4095           0        4095
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p6  108G   56G   47G  55% /
+
+##### systemctl show -p AllowedCPUs system.slice user.slice init.scope bench.slice
+AllowedCPUs=12 14
+
+AllowedCPUs=12 14
+
+AllowedCPUs=12 14
+
+AllowedCPUs=
+
+##### ls -la '/home/ab/Downloads/perf-ebpf-otelcol-overhead/redis-memtier/perftrace/results/raw/L_redis_perftrace_wide_E2_try3_A2'
+total 272
+drwxr-xr-x  3 root root   4096 Dec  5 04:11 .
+drwxr-xr-x 56 root root   4096 Dec  5 04:11 ..
+-rw-r--r--  1 root root      0 Dec  5 04:11 DONE
+-rw-r--r--  1 root root    105 Dec  5 04:08 cgroup_path
+-rw-r--r--  1 root root     65 Dec  5 04:08 container_id
+-rw-r--r--  1 root root     56 Dec  5 04:08 cooldown.env
+-rw-r--r--  1 root root      5 Dec  5 04:09 gap_s
+-rw-r--r--  1 root root   1755 Dec  5 04:11 info_after.txt
+-rw-r--r--  1 root root   1745 Dec  5 04:09 info_before.txt
+-rw-r--r--  1 root root      7 Dec  5 04:08 master_pid
+-rw-r--r--  1 root root 122731 Dec  5 04:11 memtier.json
+-rw-r--r--  1 root root      0 Dec  5 04:11 memtier_parse.err
+-rw-r--r--  1 root root   7471 Dec  5 04:11 net_after.txt
+-rw-r--r--  1 root root   7471 Dec  5 04:09 net_before.txt
+-rw-r--r--  1 root root      7 Dec  5 04:09 pids.sampler
+-rw-r--r--  1 root root     87 Dec  5 04:11 power.env
+-rw-r--r--  1 root root   4002 Dec  5 04:08 preload.out
+-rw-r--r--  1 root root  36447 Dec  5 04:09 ramp.json
+-rw-r--r--  1 root root   6499 Dec  5 04:09 ramp.out
+-rw-r--r--  1 root root     21 Dec  5 04:09 ramp_end
+-rw-r--r--  1 root root    575 Dec  5 04:11 run_meta.env
+drwxr-xr-x  2 root root   4096 Dec  5 04:11 samples
+-rw-r--r--  1 root root      0 Dec  5 04:08 started
+-rw-r--r--  1 root root      7 Dec  5 04:08 target_pids
+-rw-r--r--  1 root root    315 Dec  5 04:11 wl.env
+-rw-r--r--  1 root root  20649 Dec  5 04:11 workload.out
+
+##### tail -n 30 '/home/ab/Downloads/perf-ebpf-otelcol-overhead/redis-memtier/perftrace/results/raw/L_redis_perftrace_wide_E2_try3_A2/preload.out'
+Writing results to stdout
+[RUN #1] Preparing benchmark client...
+[RUN #1] Launching threads now...
+[RUN #1 6%,   0 secs]  1 threads 50 conns:       63895 ops,   63930 (avg:   63930) ops/sec, 4.75MB/sec (avg: 4.75MB/sec),  0.78 (avg:  0.78) msec latency
+warning: high CPU on thread 0: 99.9% of a core (threshold 95.0%) - results may be unreliable
+[RUN #1 13%,   1 secs]  1 threads 50 conns:      127352 ops,   63437 (avg:   63683) ops/sec, 4.71MB/sec (avg: 4.73MB/sec),  0.79 (avg:  0.78) msec latency[RUN #1 19%,   3 secs]  1 threads 50 conns:      190700 ops,   63322 (avg:   63563) ops/sec, 4.70MB/sec (avg: 4.72MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 25%,   4 secs]  1 threads 50 conns:      254306 ops,   63586 (avg:   63569) ops/sec, 4.72MB/sec (avg: 4.72MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 32%,   5 secs]  1 threads 50 conns:      317352 ops,   63038 (avg:   63463) ops/sec, 4.68MB/sec (avg: 4.71MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 38%,   6 secs]  1 threads 50 conns:      380908 ops,   63548 (avg:   63477) ops/sec, 4.72MB/sec (avg: 4.71MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 44%,   7 secs]  1 threads 50 conns:      444572 ops,   63655 (avg:   63502) ops/sec, 4.73MB/sec (avg: 4.72MB/sec),  0.78 (avg:  0.79) msec latency[RUN #1 51%,   8 secs]  1 threads 50 conns:      508173 ops,   63593 (avg:   63514) ops/sec, 4.72MB/sec (avg: 4.72MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 57%,   9 secs]  1 threads 50 conns:      571105 ops,   62910 (avg:   63447) ops/sec, 4.67MB/sec (avg: 4.71MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 63%,  10 secs]  1 threads 50 conns:      634077 ops,   62960 (avg:   63398) ops/sec, 4.68MB/sec (avg: 4.71MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 70%,  11 secs]  1 threads 50 conns:      697406 ops,   63321 (avg:   63391) ops/sec, 4.70MB/sec (avg: 4.71MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 76%,  12 secs]  1 threads 50 conns:      760734 ops,   63320 (avg:   63385) ops/sec, 4.70MB/sec (avg: 4.71MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 82%,  13 secs]  1 threads 50 conns:      824071 ops,   63315 (avg:   63380) ops/sec, 4.70MB/sec (avg: 4.71MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 89%,  14 secs]  1 threads 50 conns:      887394 ops,   63304 (avg:   63374) ops/sec, 4.70MB/sec (avg: 4.71MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 95%,  15 secs]  1 threads 50 conns:      950776 ops,   63362 (avg:   63373) ops/sec, 4.71MB/sec (avg: 4.71MB/sec),  0.79 (avg:  0.79) msec latency[RUN #1 100%,  15 secs]  0 threads 50 conns:     1000000 ops,   63362 (avg:   63639) ops/sec, 4.71MB/sec (avg: 4.73MB/sec),  0.79 (avg:  0.79) msec latency
+
+
+CPU Utilization Summary
+  Total CPU time:   15.746s  (user 2.936s, sys 12.810s)
+  Wall time:        15.786s
+  Cores used:       0.997   (avg 99.7% across 1 worker threads)
+  Peak utilization: 100.0%
+warning: thread 0 averaged 99.7% of a core over the run (threshold 95.0%) - memtier may be the bottleneck; results may be unreliable
+setting requests to 20000
+1         Threads
+50        Connections per thread
+20000     Requests per client
+
+
+ALL STATS
+============================================================================================================================
+Type         Ops/sec     Hits/sec   Misses/sec    Avg. Latency     p50 Latency     p99 Latency   p99.9 Latency       KB/sec 
+----------------------------------------------------------------------------------------------------------------------------
+Sets        63639.33          ---          ---         0.78561         0.75100         1.16700         2.55900      4840.62 
+Gets            0.00         0.00         0.00             ---             ---             ---             ---         0.00 
+Waits           0.00          ---          ---             ---             ---             ---             ---          --- 
+Totals      63639.33         0.00         0.00         0.78561         0.75100         1.16700         2.55900      4840.62 
+
+##### tail -n 30 '/home/ab/Downloads/perf-ebpf-otelcol-overhead/redis-memtier/perftrace/results/raw/L_redis_perftrace_wide_E2_try3_A2/ramp.out'
+Json file /home/ab/Downloads/perf-ebpf-otelcol-overhead/redis-memtier/perftrace/results/raw/L_redis_perftrace_wide_E2_try3_A2/ramp.json created...
+Writing results to stdout
+[RUN #1] Preparing benchmark client...
+[RUN #1] Launching threads now...
+[RUN #1 3%,   0 secs]  1 threads 50 conns:        5000 ops,    5001 (avg:    5001) ops/sec, 358.44KB/sec (avg: 358.44KB/sec),  0.98 (avg:  0.98) msec latency[RUN #1 7%,   1 secs]  1 threads 50 conns:       10000 ops,    4998 (avg:    5000) ops/sec, 358.03KB/sec (avg: 358.24KB/sec),  1.03 (avg:  1.00) msec latency[RUN #1 10%,   3 secs]  1 threads 50 conns:       15000 ops,    4998 (avg:    4999) ops/sec, 357.98KB/sec (avg: 358.15KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 13%,   4 secs]  1 threads 50 conns:       20000 ops,    4999 (avg:    4999) ops/sec, 358.07KB/sec (avg: 358.13KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 17%,   5 secs]  1 threads 50 conns:       25000 ops,    4999 (avg:    4999) ops/sec, 358.05KB/sec (avg: 358.11KB/sec),  1.02 (avg:  1.01) msec latency[RUN #1 20%,   6 secs]  1 threads 50 conns:       30000 ops,    4999 (avg:    4999) ops/sec, 358.06KB/sec (avg: 358.10KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 23%,   7 secs]  1 threads 50 conns:       35000 ops,    4999 (avg:    4999) ops/sec, 358.00KB/sec (avg: 358.09KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 27%,   8 secs]  1 threads 50 conns:       40009 ops,    5008 (avg:    5000) ops/sec, 358.72KB/sec (avg: 358.17KB/sec),  1.03 (avg:  1.01) msec latency[RUN #1 30%,   9 secs]  1 threads 50 conns:       45000 ops,    4990 (avg:    4999) ops/sec, 357.38KB/sec (avg: 358.08KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 33%,  10 secs]  1 threads 50 conns:       50010 ops,    5009 (avg:    5000) ops/sec, 358.73KB/sec (avg: 358.15KB/sec),  1.02 (avg:  1.01) msec latency[RUN #1 37%,  11 secs]  1 threads 50 conns:       55003 ops,    4992 (avg:    4999) ops/sec, 357.57KB/sec (avg: 358.09KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 40%,  12 secs]  1 threads 50 conns:       60017 ops,    5013 (avg:    5000) ops/sec, 359.23KB/sec (avg: 358.19KB/sec),  1.02 (avg:  1.01) msec latency[RUN #1 43%,  13 secs]  1 threads 50 conns:       65010 ops,    4992 (avg:    5000) ops/sec, 357.51KB/sec (avg: 358.14KB/sec),  1.00 (avg:  1.01) msec latency[RUN #1 47%,  14 secs]  1 threads 50 conns:       70010 ops,    4999 (avg:    5000) ops/sec, 358.03KB/sec (avg: 358.13KB/sec),  1.00 (avg:  1.01) msec latency[RUN #1 50%,  15 secs]  1 threads 50 conns:       75011 ops,    5000 (avg:    5000) ops/sec, 358.15KB/sec (avg: 358.13KB/sec),  1.00 (avg:  1.01) msec latency[RUN #1 53%,  16 secs]  1 threads 50 conns:       80024 ops,    5012 (avg:    5000) ops/sec, 358.97KB/sec (avg: 358.18KB/sec),  1.02 (avg:  1.01) msec latency[RUN #1 57%,  17 secs]  1 threads 50 conns:       85015 ops,    4990 (avg:    5000) ops/sec, 357.43KB/sec (avg: 358.14KB/sec),  0.99 (avg:  1.01) msec latency[RUN #1 60%,  18 secs]  1 threads 50 conns:       90020 ops,    5003 (avg:    5000) ops/sec, 358.29KB/sec (avg: 358.15KB/sec),  1.02 (avg:  1.01) msec latency[RUN #1 63%,  19 secs]  1 threads 50 conns:       95031 ops,    5010 (avg:    5000) ops/sec, 358.80KB/sec (avg: 358.18KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 67%,  20 secs]  1 threads 50 conns:      100026 ops,    4994 (avg:    5000) ops/sec, 357.65KB/sec (avg: 358.16KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 70%,  21 secs]  1 threads 50 conns:      105029 ops,    5002 (avg:    5000) ops/sec, 358.29KB/sec (avg: 358.16KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 73%,  22 secs]  1 threads 50 conns:      110037 ops,    5006 (avg:    5000) ops/sec, 358.74KB/sec (avg: 358.19KB/sec),  1.02 (avg:  1.01) msec latency[RUN #1 77%,  23 secs]  1 threads 50 conns:      115040 ops,    5002 (avg:    5000) ops/sec, 358.36KB/sec (avg: 358.19KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 80%,  24 secs]  1 threads 50 conns:      120046 ops,    5004 (avg:    5001) ops/sec, 358.45KB/sec (avg: 358.21KB/sec),  0.99 (avg:  1.01) msec latency[RUN #1 83%,  25 secs]  1 threads 50 conns:      125037 ops,    4989 (avg:    5000) ops/sec, 357.33KB/sec (avg: 358.17KB/sec),  1.02 (avg:  1.01) msec latency[RUN #1 87%,  26 secs]  1 threads 50 conns:      130039 ops,    5000 (avg:    5000) ops/sec, 358.19KB/sec (avg: 358.17KB/sec),  1.01 (avg:  1.01) msec latency[RUN #1 90%,  27 secs]  1 threads 50 conns:      135041 ops,    5001 (avg:    5000) ops/sec, 358.17KB/sec (avg: 358.17KB/sec),  1.02 (avg:  1.01) msec latency[RUN #1 93%,  28 secs]  1 threads 50 conns:      140078 ops,    5036 (avg:    5001) ops/sec, 360.66KB/sec (avg: 358.26KB/sec),  1.03 (avg:  1.01) msec latency[RUN #1 97%,  29 secs]  1 threads 50 conns:      145080 ops,    5001 (avg:    5001) ops/sec, 358.19KB/sec (avg: 358.26KB/sec),  1.00 (avg:  1.01) msec latency[RUN #1 100%,  30 secs]  1 threads 50 conns:      150025 ops,    4950 (avg:    5000) ops/sec, 354.59KB/sec (avg: 358.14KB/sec),  0.98 (avg:  1.01) msec latency[RUN #1 100%,  30 secs]  0 threads 50 conns:      150050 ops,    4950 (avg:    5000) ops/sec, 354.59KB/sec (avg: 358.18KB/sec),  0.98 (avg:  1.01) msec latency
+
+
+CPU Utilization Summary
+  Total CPU time:   3.681s  (user 0.765s, sys 2.916s)
+  Wall time:        30.010s
+  Cores used:       0.123   (avg 12.2% across 1 worker threads)
+  Peak utilization: 12.4%
+Saving JSON output file: /home/ab/Downloads/perf-ebpf-otelcol-overhead/redis-memtier/perftrace/results/raw/L_redis_perftrace_wide_E2_try3_A2/ramp.json
+Json file closed.
+1         Threads
+50        Connections per thread
+30        Seconds
+
+
+ALL STATS
+============================================================================================================================
+Type         Ops/sec     Hits/sec   Misses/sec    Avg. Latency     p50 Latency     p99 Latency   p99.9 Latency       KB/sec 
+----------------------------------------------------------------------------------------------------------------------------
+Sets          454.93          ---          ---         1.01549         1.03100         2.06300         4.38300        34.60 
+Gets         4545.93      4545.93         0.00         1.01141         1.01500         2.62300         4.70300       323.58 
+Waits           0.00          ---          ---             ---             ---             ---             ---          --- 
+Totals       5000.85      4545.93         0.00         1.01178         1.01500         2.57500         4.67100       358.18 
+
+##### tail -n 30 '/home/ab/Downloads/perf-ebpf-otelcol-overhead/redis-memtier/perftrace/results/raw/L_redis_perftrace_wide_E2_try3_A2/workload.out'
+Json file /home/ab/Downloads/perf-ebpf-otelcol-overhead/redis-memtier/perftrace/results/raw/L_redis_perftrace_wide_E2_try3_A2/memtier.json created...
+Writing results to stdout
+[RUN #1] Preparing benchmark client...
+[RUN #1] Launching threads now...
+[RUN #1 1%,   1 secs]  1 threads 50 conns:        5008 ops,    4999 (avg:    4999) ops/sec, 358.33KB/sec (avg: 358.33KB/sec),  0.93 (avg:  0.93) msec latency[RUN #1 2%,   2 secs]  1 threads 50 conns:       10015 ops,    5006 (avg:    5002) ops/sec, 358.53KB/sec (avg: 358.43KB/sec),  0.95 (avg:  0.94) msec latency[RUN #1 3%,   3 secs]  1 threads 50 conns:       15015 ops,    4999 (avg:    5001) ops/sec, 358.01KB/sec (avg: 358.29KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 3%,   4 secs]  1 threads 50 conns:       20026 ops,    5010 (avg:    5003) ops/sec, 358.84KB/sec (avg: 358.43KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 4%,   5 secs]  1 threads 50 conns:       25019 ops,    4992 (avg:    5001) ops/sec, 357.55KB/sec (avg: 358.25KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 5%,   6 secs]  1 threads 50 conns:       30024 ops,    5003 (avg:    5001) ops/sec, 358.35KB/sec (avg: 358.27KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 6%,   7 secs]  1 threads 50 conns:       35023 ops,    4998 (avg:    5001) ops/sec, 357.93KB/sec (avg: 358.22KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 7%,   8 secs]  1 threads 50 conns:       40027 ops,    5003 (avg:    5001) ops/sec, 358.37KB/sec (avg: 358.24KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 8%,   9 secs]  1 threads 50 conns:       45027 ops,    4999 (avg:    5001) ops/sec, 358.02KB/sec (avg: 358.21KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 8%,  10 secs]  1 threads 50 conns:       50031 ops,    5003 (avg:    5001) ops/sec, 358.30KB/sec (avg: 358.22KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 9%,  11 secs]  1 threads 50 conns:       55039 ops,    5004 (avg:    5001) ops/sec, 358.63KB/sec (avg: 358.26KB/sec),  1.00 (avg:  0.95) msec latency[RUN #1 10%,  12 secs]  1 threads 50 conns:       60041 ops,    5001 (avg:    5001) ops/sec, 358.20KB/sec (avg: 358.25KB/sec),  0.97 (avg:  0.96) msec latency[RUN #1 11%,  13 secs]  1 threads 50 conns:       65042 ops,    5000 (avg:    5001) ops/sec, 358.07KB/sec (avg: 358.24KB/sec),  0.96 (avg:  0.96) msec latency[RUN #1 12%,  14 secs]  1 threads 50 conns:       70074 ops,    5030 (avg:    5003) ops/sec, 360.27KB/sec (avg: 358.39KB/sec),  0.96 (avg:  0.96) msec latency[RUN #1 13%,  15 secs]  1 threads 50 conns:       75047 ops,    4972 (avg:    5001) ops/sec, 356.15KB/sec (avg: 358.24KB/sec),  0.96 (avg:  0.96) msec latency[RUN #1 13%,  16 secs]  1 threads 50 conns:       80100 ops,    5050 (avg:    5004) ops/sec, 361.72KB/sec (avg: 358.45KB/sec),  0.96 (avg:  0.96) msec latency[RUN #1 14%,  17 secs]  1 threads 50 conns:       85100 ops,    4997 (avg:    5004) ops/sec, 357.96KB/sec (avg: 358.42KB/sec),  0.96 (avg:  0.96) msec latency[RUN #1 15%,  18 secs]  1 threads 50 conns:       90100 ops,    4999 (avg:    5003) ops/sec, 358.02KB/sec (avg: 358.40KB/sec),  0.95 (avg:  0.96) msec latency[RUN #1 16%,  19 secs]  1 threads 50 conns:       95100 ops,    4999 (avg:    5003) ops/sec, 358.05KB/sec (avg: 358.38KB/sec),  0.95 (avg:  0.96) msec latency[RUN #1 17%,  20 secs]  1 threads 50 conns:      100100 ops,    4999 (avg:    5003) ops/sec, 358.04KB/sec (avg: 358.37KB/sec),  0.95 (avg:  0.96) msec latency[RUN #1 18%,  21 secs]  1 threads 50 conns:      105100 ops,    4999 (avg:    5003) ops/sec, 358.34KB/sec (avg: 358.37KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 18%,  22 secs]  1 threads 50 conns:      110100 ops,    4999 (avg:    5003) ops/sec, 358.09KB/sec (avg: 358.35KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 19%,  23 secs]  1 threads 50 conns:      115100 ops,    4999 (avg:    5003) ops/sec, 358.08KB/sec (avg: 358.34KB/sec),  0.99 (avg:  0.96) msec latency[RUN #1 20%,  24 secs]  1 threads 50 conns:      120100 ops,    4999 (avg:    5002) ops/sec, 358.06KB/sec (avg: 358.33KB/sec),  0.96 (avg:  0.96) msec latency[RUN #1 21%,  25 secs]  1 threads 50 conns:      125100 ops,    4998 (avg:    5002) ops/sec, 357.97KB/sec (avg: 358.32KB/sec),  0.95 (avg:  0.96) msec latency[RUN #1 22%,  26 secs]  1 threads 50 conns:      130100 ops,    4999 (avg:    5002) ops/sec, 358.07KB/sec (avg: 358.31KB/sec),  0.94 (avg:  0.96) msec latency[RUN #1 23%,  27 secs]  1 threads 50 conns:      135100 ops,    4999 (avg:    5002) ops/sec, 358.05KB/sec (avg: 358.30KB/sec),  0.97 (avg:  0.96) msec latency[RUN #1 23%,  28 secs]  1 threads 50 conns:      140100 ops,    4999 (avg:    5002) ops/sec, 358.06KB/sec (avg: 358.29KB/sec),  0.95 (avg:  0.96) msec latency[RUN #1 24%,  29 secs]  1 threads 50 conns:      145100 ops,    4996 (avg:    5002) ops/sec, 357.89KB/sec (avg: 358.27KB/sec),  0.95 (avg:  0.96) msec latency[RUN #1 25%,  30 secs]  1 threads 50 conns:      150100 ops,    4998 (avg:    5002) ops/sec, 357.99KB/sec (avg: 358.26KB/sec),  0.94 (avg:  0.96) msec latency[RUN #1 26%,  31 secs]  1 threads 50 conns:      155100 ops,    4997 (avg:    5001) ops/sec, 357.91KB/sec (avg: 358.25KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 27%,  32 secs]  1 threads 50 conns:      160100 ops,    4998 (avg:    5001) ops/sec, 358.20KB/sec (avg: 358.25KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 28%,  33 secs]  1 threads 50 conns:      165100 ops,    4999 (avg:    5001) ops/sec, 358.05KB/sec (avg: 358.25KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 28%,  34 secs]  1 threads 50 conns:      170100 ops,    4999 (avg:    5001) ops/sec, 358.10KB/sec (avg: 358.24KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 29%,  35 secs]  1 threads 50 conns:      175100 ops,    4998 (avg:    5001) ops/sec, 357.96KB/sec (avg: 358.23KB/sec),  0.99 (avg:  0.96) msec latency[RUN #1 30%,  36 secs]  1 threads 50 conns:      180100 ops,    4997 (avg:    5001) ops/sec, 357.91KB/sec (avg: 358.22KB/sec),  0.94 (avg:  0.96) msec latency[RUN #1 31%,  37 secs]  1 threads 50 conns:      185100 ops,    4997 (avg:    5001) ops/sec, 357.95KB/sec (avg: 358.22KB/sec),  0.96 (avg:  0.96) msec latency[RUN #1 32%,  38 secs]  1 threads 50 conns:      190100 ops,    4998 (avg:    5001) ops/sec, 357.95KB/sec (avg: 358.21KB/sec),  0.97 (avg:  0.96) msec latency[RUN #1 33%,  39 secs]  1 threads 50 conns:      195100 ops,    4997 (avg:    5001) ops/sec, 357.95KB/sec (avg: 358.20KB/sec),  0.94 (avg:  0.96) msec latency[RUN #1 33%,  40 secs]  1 threads 50 conns:      200100 ops,    4998 (avg:    5001) ops/sec, 358.01KB/sec (avg: 358.20KB/sec),  0.95 (avg:  0.96) msec latency[RUN #1 34%,  41 secs]  1 threads 50 conns:      205100 ops,    4997 (avg:    5000) ops/sec, 357.92KB/sec (avg: 358.19KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 35%,  42 secs]  1 threads 50 conns:      210100 ops,    4997 (avg:    5000) ops/sec, 357.95KB/sec (avg: 358.19KB/sec),  0.97 (avg:  0.96) msec latency[RUN #1 36%,  43 secs]  1 threads 50 conns:      215100 ops,    4998 (avg:    5000) ops/sec, 358.18KB/sec (avg: 358.19KB/sec),  0.95 (avg:  0.96) msec latency[RUN #1 37%,  44 secs]  1 threads 50 conns:      220100 ops,    4997 (avg:    5000) ops/sec, 357.95KB/sec (avg: 358.18KB/sec),  0.95 (avg:  0.96) msec latency[RUN #1 38%,  45 secs]  1 threads 50 conns:      225100 ops,    4999 (avg:    5000) ops/sec, 358.05KB/sec (avg: 358.18KB/sec),  0.96 (avg:  0.96) msec latency[RUN #1 38%,  46 secs]  1 threads 50 conns:      230100 ops,    4999 (avg:    5000) ops/sec, 358.05KB/sec (avg: 358.17KB/sec),  0.97 (avg:  0.96) msec latency[RUN #1 39%,  47 secs]  1 threads 50 conns:      235100 ops,    4998 (avg:    5000) ops/sec, 358.02KB/sec (avg: 358.17KB/sec),  0.96 (avg:  0.96) msec latency[RUN #1 40%,  48 secs]  1 threads 50 conns:      240100 ops,    4998 (avg:    5000) ops/sec, 358.00KB/sec (avg: 358.17KB/sec),  0.93 (avg:  0.96) msec latency[RUN #1 41%,  49 secs]  1 threads 50 conns:      245100 ops,    4997 (avg:    5000) ops/sec, 357.93KB/sec (avg: 358.16KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 42%,  50 secs]  1 threads 50 conns:      250100 ops,    4997 (avg:    5000) ops/sec, 357.95KB/sec (avg: 358.16KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 43%,  51 secs]  1 threads 50 conns:      255100 ops,    4997 (avg:    5000) ops/sec, 357.98KB/sec (avg: 358.16KB/sec),  0.91 (avg:  0.95) msec latency[RUN #1 43%,  52 secs]  1 threads 50 conns:      260100 ops,    4997 (avg:    5000) ops/sec, 357.95KB/sec (avg: 358.15KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 44%,  53 secs]  1 threads 50 conns:      265100 ops,    4999 (avg:    5000) ops/sec, 358.04KB/sec (avg: 358.15KB/sec),  0.98 (avg:  0.95) msec latency[RUN #1 45%,  54 secs]  1 threads 50 conns:      270100 ops,    4998 (avg:    5000) ops/sec, 358.24KB/sec (avg: 358.15KB/sec),  0.97 (avg:  0.95) msec latency[RUN #1 46%,  55 secs]  1 threads 50 conns:      275100 ops,    4998 (avg:    5000) ops/sec, 357.97KB/sec (avg: 358.15KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 47%,  56 secs]  1 threads 50 conns:      280100 ops,    4998 (avg:    5000) ops/sec, 357.95KB/sec (avg: 358.14KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 48%,  57 secs]  1 threads 50 conns:      285100 ops,    4999 (avg:    5000) ops/sec, 358.01KB/sec (avg: 358.14KB/sec),  0.97 (avg:  0.95) msec latency[RUN #1 48%,  58 secs]  1 threads 50 conns:      290100 ops,    4998 (avg:    5000) ops/sec, 357.99KB/sec (avg: 358.14KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 49%,  59 secs]  1 threads 50 conns:      295100 ops,    4998 (avg:    5000) ops/sec, 357.99KB/sec (avg: 358.14KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 50%,  60 secs]  1 threads 50 conns:      300100 ops,    4998 (avg:    5000) ops/sec, 357.89KB/sec (avg: 358.13KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 51%,  61 secs]  1 threads 50 conns:      305100 ops,    4998 (avg:    5000) ops/sec, 357.97KB/sec (avg: 358.13KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 52%,  62 secs]  1 threads 50 conns:      310100 ops,    4997 (avg:    5000) ops/sec, 357.96KB/sec (avg: 358.13KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 53%,  63 secs]  1 threads 50 conns:      315100 ops,    4998 (avg:    5000) ops/sec, 357.96KB/sec (avg: 358.12KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 53%,  64 secs]  1 threads 50 conns:      320100 ops,    4997 (avg:    5000) ops/sec, 357.93KB/sec (avg: 358.12KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 54%,  65 secs]  1 threads 50 conns:      325100 ops,    4999 (avg:    4999) ops/sec, 358.25KB/sec (avg: 358.12KB/sec),  0.92 (avg:  0.95) msec latency[RUN #1 55%,  66 secs]  1 threads 50 conns:      330100 ops,    4999 (avg:    4999) ops/sec, 358.03KB/sec (avg: 358.12KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 56%,  67 secs]  1 threads 50 conns:      335100 ops,    4999 (avg:    4999) ops/sec, 358.07KB/sec (avg: 358.12KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 57%,  68 secs]  1 threads 50 conns:      340164 ops,    5063 (avg:    5000) ops/sec, 362.61KB/sec (avg: 358.19KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 58%,  69 secs]  1 threads 50 conns:      345130 ops,    4965 (avg:    5000) ops/sec, 355.64KB/sec (avg: 358.15KB/sec),  0.99 (avg:  0.95) msec latency[RUN #1 58%,  70 secs]  1 threads 50 conns:      350137 ops,    5006 (avg:    5000) ops/sec, 358.60KB/sec (avg: 358.16KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 59%,  71 secs]  1 threads 50 conns:      355149 ops,    5011 (avg:    5000) ops/sec, 358.91KB/sec (avg: 358.17KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 60%,  72 secs]  1 threads 50 conns:      360135 ops,    4985 (avg:    5000) ops/sec, 357.02KB/sec (avg: 358.15KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 61%,  73 secs]  1 threads 50 conns:      365135 ops,    4998 (avg:    5000) ops/sec, 357.98KB/sec (avg: 358.15KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 62%,  74 secs]  1 threads 50 conns:      370133 ops,    4997 (avg:    5000) ops/sec, 357.91KB/sec (avg: 358.15KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 63%,  75 secs]  1 threads 50 conns:      375196 ops,    5060 (avg:    5001) ops/sec, 362.69KB/sec (avg: 358.21KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 63%,  76 secs]  1 threads 50 conns:      380148 ops,    4951 (avg:    5000) ops/sec, 354.65KB/sec (avg: 358.16KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 64%,  77 secs]  1 threads 50 conns:      385200 ops,    5049 (avg:    5001) ops/sec, 361.59KB/sec (avg: 358.20KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 65%,  78 secs]  1 threads 50 conns:      390200 ops,    4998 (avg:    5001) ops/sec, 357.97KB/sec (avg: 358.20KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 66%,  79 secs]  1 threads 50 conns:      395200 ops,    4998 (avg:    5001) ops/sec, 357.98KB/sec (avg: 358.20KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 67%,  80 secs]  1 threads 50 conns:      400200 ops,    4999 (avg:    5001) ops/sec, 358.01KB/sec (avg: 358.20KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 68%,  81 secs]  1 threads 50 conns:      405200 ops,    4998 (avg:    5001) ops/sec, 357.94KB/sec (avg: 358.19KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 68%,  82 secs]  1 threads 50 conns:      410200 ops,    4998 (avg:    5000) ops/sec, 357.96KB/sec (avg: 358.19KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 69%,  83 secs]  1 threads 50 conns:      415200 ops,    4999 (avg:    5000) ops/sec, 358.06KB/sec (avg: 358.19KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 70%,  84 secs]  1 threads 50 conns:      420200 ops,    4999 (avg:    5000) ops/sec, 358.08KB/sec (avg: 358.19KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 71%,  85 secs]  1 threads 50 conns:      425200 ops,    4998 (avg:    5000) ops/sec, 358.23KB/sec (avg: 358.19KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 72%,  86 secs]  1 threads 50 conns:      430200 ops,    4998 (avg:    5000) ops/sec, 357.98KB/sec (avg: 358.19KB/sec),  0.92 (avg:  0.95) msec latency[RUN #1 73%,  87 secs]  1 threads 50 conns:      435200 ops,    4997 (avg:    5000) ops/sec, 357.97KB/sec (avg: 358.18KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 73%,  88 secs]  1 threads 50 conns:      440200 ops,    4998 (avg:    5000) ops/sec, 357.96KB/sec (avg: 358.18KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 74%,  89 secs]  1 threads 50 conns:      445200 ops,    4998 (avg:    5000) ops/sec, 357.97KB/sec (avg: 358.18KB/sec),  0.97 (avg:  0.95) msec latency[RUN #1 75%,  90 secs]  1 threads 50 conns:      450200 ops,    4998 (avg:    5000) ops/sec, 357.99KB/sec (avg: 358.18KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 76%,  91 secs]  1 threads 50 conns:      455200 ops,    4999 (avg:    5000) ops/sec, 358.05KB/sec (avg: 358.17KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 77%,  92 secs]  1 threads 50 conns:      460200 ops,    4999 (avg:    5000) ops/sec, 358.03KB/sec (avg: 358.17KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 78%,  93 secs]  1 threads 50 conns:      465200 ops,    4998 (avg:    5000) ops/sec, 357.98KB/sec (avg: 358.17KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 78%,  94 secs]  1 threads 50 conns:      470200 ops,    4997 (avg:    5000) ops/sec, 357.95KB/sec (avg: 358.17KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 79%,  95 secs]  1 threads 50 conns:      475200 ops,    4997 (avg:    5000) ops/sec, 357.93KB/sec (avg: 358.17KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 80%,  96 secs]  1 threads 50 conns:      480200 ops,    4998 (avg:    5000) ops/sec, 358.17KB/sec (avg: 358.17KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 81%,  97 secs]  1 threads 50 conns:      485200 ops,    4997 (avg:    5000) ops/sec, 357.95KB/sec (avg: 358.16KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 82%,  98 secs]  1 threads 50 conns:      490200 ops,    4997 (avg:    5000) ops/sec, 357.93KB/sec (avg: 358.16KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 83%,  99 secs]  1 threads 50 conns:      495200 ops,    4997 (avg:    5000) ops/sec, 357.92KB/sec (avg: 358.16KB/sec),  0.92 (avg:  0.95) msec latency[RUN #1 83%, 100 secs]  1 threads 50 conns:      500200 ops,    4997 (avg:    5000) ops/sec, 357.94KB/sec (avg: 358.16KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 84%, 101 secs]  1 threads 50 conns:      505200 ops,    4997 (avg:    5000) ops/sec, 357.97KB/sec (avg: 358.16KB/sec),  0.92 (avg:  0.95) msec latency[RUN #1 85%, 102 secs]  1 threads 50 conns:      510200 ops,    4997 (avg:    5000) ops/sec, 357.94KB/sec (avg: 358.15KB/sec),  0.90 (avg:  0.95) msec latency[RUN #1 86%, 103 secs]  1 threads 50 conns:      515200 ops,    4999 (avg:    5000) ops/sec, 357.98KB/sec (avg: 358.15KB/sec),  0.98 (avg:  0.95) msec latency[RUN #1 87%, 104 secs]  1 threads 50 conns:      520200 ops,    4998 (avg:    5000) ops/sec, 357.98KB/sec (avg: 358.15KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 88%, 105 secs]  1 threads 50 conns:      525200 ops,    4997 (avg:    5000) ops/sec, 357.91KB/sec (avg: 358.15KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 88%, 106 secs]  1 threads 50 conns:      530200 ops,    4998 (avg:    5000) ops/sec, 357.93KB/sec (avg: 358.15KB/sec),  0.91 (avg:  0.95) msec latency[RUN #1 89%, 107 secs]  1 threads 50 conns:      535200 ops,    4997 (avg:    5000) ops/sec, 358.19KB/sec (avg: 358.15KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 90%, 108 secs]  1 threads 50 conns:      540200 ops,    4998 (avg:    5000) ops/sec, 357.93KB/sec (avg: 358.14KB/sec),  0.95 (avg:  0.95) msec latency[RUN #1 91%, 109 secs]  1 threads 50 conns:      545200 ops,    4997 (avg:    5000) ops/sec, 357.96KB/sec (avg: 358.14KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 92%, 110 secs]  1 threads 50 conns:      550200 ops,    4999 (avg:    5000) ops/sec, 358.06KB/sec (avg: 358.14KB/sec),  0.92 (avg:  0.95) msec latency[RUN #1 93%, 111 secs]  1 threads 50 conns:      555200 ops,    4998 (avg:    5000) ops/sec, 357.96KB/sec (avg: 358.14KB/sec),  0.91 (avg:  0.95) msec latency[RUN #1 93%, 112 secs]  1 threads 50 conns:      560200 ops,    4998 (avg:    5000) ops/sec, 357.93KB/sec (avg: 358.14KB/sec),  0.92 (avg:  0.95) msec latency[RUN #1 94%, 113 secs]  1 threads 50 conns:      565200 ops,    4997 (avg:    5000) ops/sec, 357.92KB/sec (avg: 358.14KB/sec),  0.93 (avg:  0.95) msec latency[RUN #1 95%, 114 secs]  1 threads 50 conns:      570200 ops,    4999 (avg:    5000) ops/sec, 358.06KB/sec (avg: 358.13KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 96%, 115 secs]  1 threads 50 conns:      575200 ops,    4999 (avg:    5000) ops/sec, 358.06KB/sec (avg: 358.13KB/sec),  0.96 (avg:  0.95) msec latency[RUN #1 97%, 116 secs]  1 threads 50 conns:      580200 ops,    4998 (avg:    5000) ops/sec, 358.01KB/sec (avg: 358.13KB/sec),  0.92 (avg:  0.95) msec latency[RUN #1 98%, 117 secs]  1 threads 50 conns:      585200 ops,    4997 (avg:    5000) ops/sec, 357.96KB/sec (avg: 358.13KB/sec),  0.91 (avg:  0.95) msec latency[RUN #1 98%, 118 secs]  1 threads 50 conns:      590200 ops,    4997 (avg:    5000) ops/sec, 358.19KB/sec (avg: 358.13KB/sec),  0.94 (avg:  0.95) msec latency[RUN #1 99%, 119 secs]  1 threads 50 conns:      595200 ops,    4997 (avg:    5000) ops/sec, 357.93KB/sec (avg: 358.13KB/sec),  0.91 (avg:  0.95) msec latency[RUN #1 100%, 120 secs]  0 threads 50 conns:      600050 ops,    4997 (avg:    5000) ops/sec, 357.93KB/sec (avg: 358.13KB/sec),  0.91 (avg:  0.95) msec latency
+
+
+CPU Utilization Summary
+  Total CPU time:   14.303s  (user 3.185s, sys 11.117s)
+  Wall time:        120.011s
+  Cores used:       0.119   (avg 11.9% across 1 worker threads)
+  Peak utilization: 12.2%
+Saving JSON output file: /home/ab/Downloads/perf-ebpf-otelcol-overhead/redis-memtier/perftrace/results/raw/L_redis_perftrace_wide_E2_try3_A2/memtier.json
+Json file closed.
+1         Threads
+50        Connections per thread
+120       Seconds
+
+
+ALL STATS
+============================================================================================================================
+Type         Ops/sec     Hits/sec   Misses/sec    Avg. Latency     p50 Latency     p99 Latency   p99.9 Latency       KB/sec 
+----------------------------------------------------------------------------------------------------------------------------
+Sets          454.56          ---          ---         0.95311         0.92700         2.30300         4.28700        34.58 
+Gets         4545.63      4545.63         0.00         0.94684         0.91100         2.49500         4.57500       323.56 
+Waits           0.00          ---          ---             ---             ---             ---             ---          --- 
+Totals       5000.19      4545.63         0.00         0.94741         0.91100         2.47900         4.54300       358.13 

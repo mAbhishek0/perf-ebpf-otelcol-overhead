@@ -1,0 +1,115 @@
+22:25:10 [run|quiesce] quiesced: stopped [fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm ], apps closed
+22:25:10 [run|quiesce] progress shown on tty8 (blanking off)
+22:25:10 [run|preflight] preflight
+22:25:10 [run|preflight]   [ok]   on AC power
+22:25:10 [run|preflight]   [ok]   platform profile 'quiet' (host setup sets performance)
+22:25:11 [run|preflight]   [ok]   TLP not active
+22:25:11 [run|preflight]   [ok]   unattended-upgrades not active
+22:25:11 [run|preflight]   [ok]   no noisy processes
+22:25:11 [run|preflight]   [ok]   no graphical session
+22:25:11 [run|preflight]   [ok]   package 36 °C
+22:25:11 [run|preflight]   [ok]   48115 MB free
+22:25:11 [run|preflight]   [ok]   BPF JIT on
+22:25:11 [run|preflight]   [ok]   docker reachable
+22:25:11 [run|preflight]   [ok]   wrk2 with -R
+22:25:11 [run|preflight]   [ok]   nginx:1.24 id matches
+22:25:11 [run|preflight]   [ok]   port 8080 free
+22:25:11 [run|preflight]   [ok]   perf version 7.0.14
+22:25:11 [run|preflight] preflight passed
+22:25:11 [run|host setup] prior state saved to /home/ab/Downloads/perf-ebpf-otelcol-overhead/state/prior.env
+22:25:12 [run|host setup] clock floor requested at 2900000 kHz
+22:25:12 [run|host setup] fans at full speed: flat 255 curve on /sys/class/hwmon/hwmon7 (1 2 )
+22:25:12 [run|host setup] IRQs moved to 12,14: 33 (unmovable, e.g. per-CPU timers: 11)
+22:25:16 [run|host setup] clock under load: 2894579 kHz (ok)
+22:25:16 [run|host setup] host configured
+22:25:46 [run|host setup] idle package temp 36 C (min of 15 samples over 30 s)
+22:25:47 [run|host setup] provenance: /home/ab/Downloads/perf-ebpf-otelcol-overhead/nginx-wrk2/perftrace/results/provenance/20261204-222546_perftrace.env
+22:25:47 [run|host setup] ### nginx x perftrace: level order 4 1 3 2
+22:25:47 [run|host setup] === cell L_nginx_perftrace_wide_E4 try 1 ===
+22:25:47 [run|host setup] run L_nginx_perftrace_wide_E4_try1_W1 (rate 40000, traced=0)
+22:25:47 [run|L_nginx_perftrace_wide_E4_try1_W1 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+22:28:18 [run|L_nginx_perftrace_wide_E4_try1_W1 stop+parse] run L_nginx_perftrace_wide_E4_try1_A1 (rate 40000, traced=0)
+22:28:18 [run|L_nginx_perftrace_wide_E4_try1_A1 cooldown] cooldown 0s -> start at 40 C (limit 41 C, idle 36 C)
+22:30:49 [run|L_nginx_perftrace_wide_E4_try1_A1 stop+parse] run L_nginx_perftrace_wide_E4_try1_B1 (rate 40000, traced=1)
+22:30:49 [run|L_nginx_perftrace_wide_E4_try1_B1 cooldown] cooldown 0s -> start at 40 C (limit 41 C, idle 36 C)
+22:33:21 [run|L_nginx_perftrace_wide_E4_try1_B1 stop+parse] run L_nginx_perftrace_wide_E4_try1_B2 (rate 40000, traced=1)
+22:33:24 [run|L_nginx_perftrace_wide_E4_try1_B2 cooldown] cooldown 3s -> start at 39 C (limit 41 C, idle 36 C)
+22:35:56 [run|L_nginx_perftrace_wide_E4_try1_B2 stop+parse] run L_nginx_perftrace_wide_E4_try1_B3 (rate 40000, traced=1)
+22:35:58 [run|L_nginx_perftrace_wide_E4_try1_B3 cooldown] cooldown 2s -> start at 39 C (limit 41 C, idle 36 C)
+22:38:31 [run|L_nginx_perftrace_wide_E4_try1_B3 stop+parse] run L_nginx_perftrace_wide_E4_try1_B4 (rate 40000, traced=1)
+22:38:33 [run|L_nginx_perftrace_wide_E4_try1_B4 cooldown] cooldown 2s -> start at 40 C (limit 41 C, idle 36 C)
+22:41:06 [run|L_nginx_perftrace_wide_E4_try1_B4 stop+parse] run L_nginx_perftrace_wide_E4_try1_B5 (rate 40000, traced=1)
+22:41:08 [run|L_nginx_perftrace_wide_E4_try1_B5 cooldown] cooldown 2s -> start at 40 C (limit 41 C, idle 36 C)
+22:43:40 [run|L_nginx_perftrace_wide_E4_try1_B5 stop+parse] run L_nginx_perftrace_wide_E4_try1_B6 (rate 40000, traced=1)
+22:43:42 [run|L_nginx_perftrace_wide_E4_try1_B6 cooldown] cooldown 2s -> start at 40 C (limit 41 C, idle 36 C)
+22:46:15 [run|L_nginx_perftrace_wide_E4_try1_B6 stop+parse] run L_nginx_perftrace_wide_E4_try1_A2 (rate 40000, traced=0)
+22:46:17 [run|L_nginx_perftrace_wide_E4_try1_A2 cooldown] cooldown 2s -> start at 40 C (limit 41 C, idle 36 C)
+22:48:48 [run|L_nginx_perftrace_wide_E4_try1_A2 stop+parse] cell L_nginx_perftrace_wide_E4 try 1 ok (p99 2.6667% <= 25.5208%, cpu 0.6017% <= 5.0000%)
+22:48:51 [run|collect nginx perftrace] collect: 8 rows -> /home/ab/Downloads/perf-ebpf-otelcol-overhead/nginx-wrk2/perftrace/results/nginx_perftrace.csv
+22:48:51 [run|collect nginx perftrace] === cell L_nginx_perftrace_wide_E1 try 1 ===
+22:48:51 [run|collect nginx perftrace] run L_nginx_perftrace_wide_E1_try1_W1 (rate 5000, traced=0)
+22:48:51 [run|L_nginx_perftrace_wide_E1_try1_W1 cooldown] cooldown 0s -> start at 40 C (limit 41 C, idle 36 C)
+22:51:22 [run|L_nginx_perftrace_wide_E1_try1_W1 stop+parse] run L_nginx_perftrace_wide_E1_try1_A1 (rate 5000, traced=0)
+22:51:22 [run|L_nginx_perftrace_wide_E1_try1_A1 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+22:53:53 [run|L_nginx_perftrace_wide_E1_try1_A1 stop+parse] run L_nginx_perftrace_wide_E1_try1_B1 (rate 5000, traced=1)
+22:53:53 [run|L_nginx_perftrace_wide_E1_try1_B1 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+22:56:26 [run|L_nginx_perftrace_wide_E1_try1_B1 stop+parse] run L_nginx_perftrace_wide_E1_try1_B2 (rate 5000, traced=1)
+22:56:26 [run|L_nginx_perftrace_wide_E1_try1_B2 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+22:58:58 [run|L_nginx_perftrace_wide_E1_try1_B2 stop+parse] run L_nginx_perftrace_wide_E1_try1_B3 (rate 5000, traced=1)
+22:58:58 [run|L_nginx_perftrace_wide_E1_try1_B3 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+23:01:31 [run|L_nginx_perftrace_wide_E1_try1_B3 stop+parse] run L_nginx_perftrace_wide_E1_try1_B4 (rate 5000, traced=1)
+23:01:31 [run|L_nginx_perftrace_wide_E1_try1_B4 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+23:04:04 [run|L_nginx_perftrace_wide_E1_try1_B4 stop+parse] run L_nginx_perftrace_wide_E1_try1_B5 (rate 5000, traced=1)
+23:04:04 [run|L_nginx_perftrace_wide_E1_try1_B5 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+23:06:36 [run|L_nginx_perftrace_wide_E1_try1_B5 stop+parse] run L_nginx_perftrace_wide_E1_try1_B6 (rate 5000, traced=1)
+23:06:36 [run|L_nginx_perftrace_wide_E1_try1_B6 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+23:09:09 [run|L_nginx_perftrace_wide_E1_try1_B6 stop+parse] run L_nginx_perftrace_wide_E1_try1_A2 (rate 5000, traced=0)
+23:09:09 [run|L_nginx_perftrace_wide_E1_try1_A2 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+23:11:40 [run|L_nginx_perftrace_wide_E1_try1_A2 stop+parse] cell L_nginx_perftrace_wide_E1 try 1 ok (p99 0.4963% <= 5.0000%, cpu 2.0372% <= 5.0000%)
+23:11:47 [run|collect nginx perftrace] collect: 16 rows -> /home/ab/Downloads/perf-ebpf-otelcol-overhead/nginx-wrk2/perftrace/results/nginx_perftrace.csv
+23:11:47 [run|collect nginx perftrace] === cell L_nginx_perftrace_wide_E3 try 1 ===
+23:11:47 [run|collect nginx perftrace] run L_nginx_perftrace_wide_E3_try1_W1 (rate 20000, traced=0)
+23:11:47 [run|L_nginx_perftrace_wide_E3_try1_W1 cooldown] cooldown 0s -> start at 38 C (limit 41 C, idle 36 C)
+23:14:18 [run|L_nginx_perftrace_wide_E3_try1_W1 stop+parse] run L_nginx_perftrace_wide_E3_try1_A1 (rate 20000, traced=0)
+23:14:18 [run|L_nginx_perftrace_wide_E3_try1_A1 cooldown] cooldown 0s -> start at 38 C (limit 41 C, idle 36 C)
+23:16:48 [run|L_nginx_perftrace_wide_E3_try1_A1 stop+parse] run L_nginx_perftrace_wide_E3_try1_B1 (rate 20000, traced=1)
+23:16:49 [run|L_nginx_perftrace_wide_E3_try1_B1 cooldown] cooldown 0s -> start at 38 C (limit 41 C, idle 36 C)
+23:19:21 [run|L_nginx_perftrace_wide_E3_try1_B1 stop+parse] run L_nginx_perftrace_wide_E3_try1_B2 (rate 20000, traced=1)
+23:19:21 [run|L_nginx_perftrace_wide_E3_try1_B2 cooldown] cooldown 0s -> start at 40 C (limit 41 C, idle 36 C)
+23:21:54 [run|L_nginx_perftrace_wide_E3_try1_B2 stop+parse] run L_nginx_perftrace_wide_E3_try1_B3 (rate 20000, traced=1)
+23:21:54 [run|L_nginx_perftrace_wide_E3_try1_B3 cooldown] cooldown 0s -> start at 40 C (limit 41 C, idle 36 C)
+23:24:26 [run|L_nginx_perftrace_wide_E3_try1_B3 stop+parse] run L_nginx_perftrace_wide_E3_try1_B4 (rate 20000, traced=1)
+23:24:27 [run|L_nginx_perftrace_wide_E3_try1_B4 cooldown] cooldown 0s -> start at 40 C (limit 41 C, idle 36 C)
+23:26:59 [run|L_nginx_perftrace_wide_E3_try1_B4 stop+parse] run L_nginx_perftrace_wide_E3_try1_B5 (rate 20000, traced=1)
+23:26:59 [run|L_nginx_perftrace_wide_E3_try1_B5 cooldown] cooldown 0s -> start at 40 C (limit 41 C, idle 36 C)
+23:29:32 [run|L_nginx_perftrace_wide_E3_try1_B5 stop+parse] run L_nginx_perftrace_wide_E3_try1_B6 (rate 20000, traced=1)
+23:29:32 [run|L_nginx_perftrace_wide_E3_try1_B6 cooldown] cooldown 0s -> start at 40 C (limit 41 C, idle 36 C)
+23:32:04 [run|L_nginx_perftrace_wide_E3_try1_B6 stop+parse] run L_nginx_perftrace_wide_E3_try1_A2 (rate 20000, traced=0)
+23:32:05 [run|L_nginx_perftrace_wide_E3_try1_A2 cooldown] cooldown 0s -> start at 40 C (limit 41 C, idle 36 C)
+23:34:35 [run|L_nginx_perftrace_wide_E3_try1_A2 stop+parse] cell L_nginx_perftrace_wide_E3 try 1 ok (p99 0.4246% <= 11.7040%, cpu 0.0223% <= 5.0000%)
+23:34:46 [run|collect nginx perftrace] collect: 24 rows -> /home/ab/Downloads/perf-ebpf-otelcol-overhead/nginx-wrk2/perftrace/results/nginx_perftrace.csv
+23:34:46 [run|collect nginx perftrace] === cell L_nginx_perftrace_wide_E2 try 1 ===
+23:34:46 [run|collect nginx perftrace] run L_nginx_perftrace_wide_E2_try1_W1 (rate 10000, traced=0)
+23:34:46 [run|L_nginx_perftrace_wide_E2_try1_W1 cooldown] cooldown 0s -> start at 39 C (limit 41 C, idle 36 C)
+23:37:17 [run|L_nginx_perftrace_wide_E2_try1_W1 stop+parse] run L_nginx_perftrace_wide_E2_try1_A1 (rate 10000, traced=0)
+23:37:17 [run|L_nginx_perftrace_wide_E2_try1_A1 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+23:39:48 [run|L_nginx_perftrace_wide_E2_try1_A1 stop+parse] run L_nginx_perftrace_wide_E2_try1_B1 (rate 10000, traced=1)
+23:39:48 [run|L_nginx_perftrace_wide_E2_try1_B1 cooldown] cooldown 0s -> start at 37 C (limit 41 C, idle 36 C)
+23:42:20 [run|L_nginx_perftrace_wide_E2_try1_B1 stop+parse] run L_nginx_perftrace_wide_E2_try1_B2 (rate 10000, traced=1)
+23:42:20 [run|L_nginx_perftrace_wide_E2_try1_B2 cooldown] cooldown 0s -> start at 38 C (limit 41 C, idle 36 C)
+23:44:53 [run|L_nginx_perftrace_wide_E2_try1_B2 stop+parse] run L_nginx_perftrace_wide_E2_try1_B3 (rate 10000, traced=1)
+23:44:53 [run|L_nginx_perftrace_wide_E2_try1_B3 cooldown] cooldown 0s -> start at 38 C (limit 41 C, idle 36 C)
+23:47:26 [run|L_nginx_perftrace_wide_E2_try1_B3 stop+parse] run L_nginx_perftrace_wide_E2_try1_B4 (rate 10000, traced=1)
+23:47:26 [run|L_nginx_perftrace_wide_E2_try1_B4 cooldown] cooldown 0s -> start at 38 C (limit 41 C, idle 36 C)
+23:49:58 [run|L_nginx_perftrace_wide_E2_try1_B4 stop+parse] run L_nginx_perftrace_wide_E2_try1_B5 (rate 10000, traced=1)
+23:49:58 [run|L_nginx_perftrace_wide_E2_try1_B5 cooldown] cooldown 0s -> start at 38 C (limit 41 C, idle 36 C)
+23:52:31 [run|L_nginx_perftrace_wide_E2_try1_B5 stop+parse] run L_nginx_perftrace_wide_E2_try1_B6 (rate 10000, traced=1)
+23:52:31 [run|L_nginx_perftrace_wide_E2_try1_B6 cooldown] cooldown 0s -> start at 38 C (limit 41 C, idle 36 C)
+23:55:04 [run|L_nginx_perftrace_wide_E2_try1_B6 stop+parse] run L_nginx_perftrace_wide_E2_try1_A2 (rate 10000, traced=0)
+23:55:04 [run|L_nginx_perftrace_wide_E2_try1_A2 cooldown] cooldown 0s -> start at 38 C (limit 41 C, idle 36 C)
+23:57:35 [run|L_nginx_perftrace_wide_E2_try1_A2 stop+parse] cell L_nginx_perftrace_wide_E2 try 1 ok (p99 0.9709% <= 9.0702%, cpu 0.3724% <= 5.0000%)
+23:57:49 [run|collect nginx perftrace] collect: 32 rows -> /home/ab/Downloads/perf-ebpf-otelcol-overhead/nginx-wrk2/perftrace/results/nginx_perftrace.csv
+23:57:49 [run|collect nginx perftrace] no machine-state drift
+23:57:50 [run|host revert] host reverted
+23:58:22 [run|restore services] restored services: fwupd fwupd-refresh.timer cups.socket cups.path cups cups-browsed snapd.socket snapd ModemManager bluetooth smartmontools unattended-upgrades gdm 
+23:58:22 [run|restore services] done
